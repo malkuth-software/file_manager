@@ -29,6 +29,8 @@ cache-manifest.json
 # File Manager is the workspace root, so the pinned harness, the bootstrap's
 # notes clones and the in-house projects clone sit inside this checkout.
 /template_harness/
+# The devkit checkout the harness is moved out of (.github/actions/harness-checkout).
+/.devkit/
 /notes/
 /notes-*/
 /projects/

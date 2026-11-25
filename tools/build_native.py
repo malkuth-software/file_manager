@@ -38,7 +38,7 @@ HARNESS_TOOLS: Path = ROOT / 'template_harness/harness'
 # prefixes, source root) from HARNESS_PROJECT. This script and the frontend
 # configure it runs are File Manager's; the toolkit build it starts is
 # GUI.Forms' own, run as GUI.Forms' CI runs it, in this same workspace.
-FILE_MANAGER_PROJECT: Path = ROOT / 'template_harness/projects/file_manager.toml'
+FILE_MANAGER_PROJECT: Path = ROOT / 'harness.toml'
 GUI_FORMS_PROJECT: Path = ROOT / 'template_harness/projects/gui_forms.toml'
 # The submodule's toolchain file; the default ToolkitSource and the CI SDK export use it.
 TOOLCHAIN_FILE: Path = ROOT / 'gui_forms/cmake/llvm22.cmake'

@@ -52,15 +52,11 @@ jobs:
       # (planning/PROGRAMMING_HOUSE_STYLE.md sections 2, 5, 9 and 10). They
       # check spelling and two lifetime rules only; ownership, ordering and
       # naming still need source review.
-      - name: Check first-party C++ against the harness's checkers
-        run: |
-          python3 -B template_harness/harness/check_house_style.py frontend/include frontend/src frontend/tests frontend/examples frontend/experiments backend/orchestrator/conformance/clients/cpp
-          python3 -B template_harness/harness/check_lifetime_rules.py frontend/include frontend/src frontend/tests frontend/examples frontend/experiments backend/orchestrator/conformance/clients/cpp
-      # The pinned harness has no CI of its own yet: check File Manager's
-      # derived names, and that no other project's prefixes overlap them.
-      - name: Test File Manager's project file at the pinned harness
-        working-directory: template_harness/harness
-        run: python3 -B -m unittest test_file_manager_names test_project_prefixes
+      - name: Run the devkit harness's strict checks
+        run: python3 -B template_harness/harness/run_checks.py --profile strict frontend/include frontend/src frontend/tests frontend/examples frontend/experiments backend/orchestrator/conformance/clients/cpp
+      # File Manager's own project file parses under the pinned devkit harness.
+      - name: Check File Manager's project file
+        run: python3 -B template_harness/harness/project.py show
       - name: Test the build tooling
         run: |
           python3 -B tools/backend_bundle_tests.py
@@ -142,7 +138,7 @@ jobs:
           update-environment: false
       # The provider's published MSYS2 CLANG64 tree, extracted at the
       # producer's msys root; never the current MSYS2 mirror packages.
-      # projects/file_manager.toml's [toolchain] names GUI.Forms' release.
+      # harness.toml's [toolchain] names GUI.Forms' release.
       - name: Restore the provider's pinned Windows toolchain
         if: runner.os == 'Windows'
         shell: bash
@@ -169,8 +165,8 @@ jobs:
         if: runner.os == 'Linux'
         with:
           path: ${{ runner.temp }}/apt-archives
-          key: file-manager-debs-v1-${{ runner.arch }}-${{ hashFiles('template_harness/harness/install_linux_ci_packages.sh', 'template_harness/projects/file_manager.toml') }}-${{ steps.linux-image.outputs.image }}
-          restore-keys: file-manager-debs-v1-${{ runner.arch }}-${{ hashFiles('template_harness/harness/install_linux_ci_packages.sh', 'template_harness/projects/file_manager.toml') }}-
+          key: file-manager-debs-v1-${{ runner.arch }}-${{ hashFiles('template_harness/harness/install_linux_ci_packages.sh', 'harness.toml') }}-${{ steps.linux-image.outputs.image }}
+          restore-keys: file-manager-debs-v1-${{ runner.arch }}-${{ hashFiles('template_harness/harness/install_linux_ci_packages.sh', 'harness.toml') }}-
       # File Manager's native profile: GUI.Forms' toolkit set plus patchelf,
       # which packaging uses to give the GUI.Forms libraries an $ORIGIN RUNPATH.
       - name: Install Linux dependencies

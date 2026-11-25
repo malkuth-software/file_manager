@@ -1,67 +1,64 @@
-name: Check out the pinned harness
+name: Check out the pinned devkit harness
 description: >-
-  File Manager is the workspace root (template_harness/docs/adopting.md,
-  section 3, the inline form). Reads ./harness.lock, checks that
-  template_harness commit out, detached, at template_harness/, verifies it,
-  and names the workspace and File Manager's project file for every later
-  step. Once the gui_forms submodule carries its own harness.lock (GUI.Forms
-  #408 and later), its shims use this same checkout, so File Manager's lock
-  must name the provider's commit or a later one (the provider's pin an
-  ancestor of ours); the two are made equal again at each submodule move.
-  Run it after the product's own actions/checkout, which cleans the
+  Reads harness.lock at the workspace root (File Manager is the workspace root,
+  source_dir "." in its harness.toml), checks that gui_forms_devkit commit out,
+  detached and sparse, at .devkit/, verifies it, and moves the devkit's
+  harness/ tree to ./template_harness, where the workflows and tools find the
+  harness (.gitignore lists both). It then points HARNESS_PROJECT at
+  harness.toml, HARNESS_WORKSPACE at the workspace and GUI_FORMS_DEVKIT_CHECKS
+  at strict (the devkit harness's opt-in house profile) for the job's later
+  steps. Run it right after the product's own checkout, which cleans the
   workspace.
 outputs:
   commit:
-    description: The locked harness commit.
+    description: The locked devkit commit.
     value: ${{ steps.lock.outputs.commit }}
 runs:
   using: composite
   steps:
+    # Exactly one repository line and one commit line, as harness/lock.py writes.
+    # A Windows checkout may carry CRLF; the lines are compared without it.
     - id: lock
       shell: bash
       run: |
-        # A Windows checkout may carry CRLF; the lock's two lines are compared without it.
-        repository=$(tr -d '\r' < harness.lock | sed -n 's/^repository = "\([^"]*\)"$/\1/p')
-        commit=$(tr -d '\r' < harness.lock | sed -n 's/^commit = "\([0-9a-f]\{40\}\)"$/\1/p')
-        if [ -z "$repository" ] || [ -z "$commit" ]; then
-          echo "harness-checkout: harness.lock needs one repository line and one 40-hex commit line" >&2
+        repositories=$(tr -d '\r' < harness.lock | sed -n 's/^repository[[:space:]]*=[[:space:]]*"\([A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]*\)".*$/\1/p')
+        commits=$(tr -d '\r' < harness.lock | sed -n 's/^commit[[:space:]]*=[[:space:]]*"\([0-9a-f]\{40\}\)".*$/\1/p')
+        if [ -z "$repositories" ] || [ "$(printf '%s\n' "$repositories" | wc -l)" -ne 1 ]; then
+          echo "harness-checkout: harness.lock needs exactly one line repository = \"owner/name\"" >&2
           exit 1
         fi
-        provider=""
-        if [ -f gui_forms/harness.lock ]; then
-          provider=$(tr -d '\r' < gui_forms/harness.lock | sed -n 's/^commit = "\([0-9a-f]\{40\}\)"$/\1/p')
-          if [ -z "$provider" ]; then
-            echo "harness-checkout: gui_forms/harness.lock has no 40-hex commit line" >&2
-            exit 1
-          fi
+        if [ -z "$commits" ] || [ "$(printf '%s\n' "$commits" | wc -l)" -ne 1 ]; then
+          echo "harness-checkout: harness.lock needs exactly one line commit = \"<40 lowercase hexadecimal characters>\"" >&2
+          exit 1
         fi
-        echo "repository=$repository" >> "$GITHUB_OUTPUT"
-        echo "provider=$provider" >> "$GITHUB_OUTPUT"
-        echo "commit=$commit" >> "$GITHUB_OUTPUT"
+        if [ "$commits" = "0000000000000000000000000000000000000000" ]; then
+          echo "harness-checkout: harness.lock still holds the PLACEHOLDER commit; bump it to a published gui_forms_devkit commit" >&2
+          exit 1
+        fi
+        echo "repository=$repositories" >> "$GITHUB_OUTPUT"
+        echo "commit=$commits" >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@v4
       with:
         repository: ${{ steps.lock.outputs.repository }}
         ref: ${{ steps.lock.outputs.commit }}
-        path: template_harness
+        path: .devkit
+        sparse-checkout: harness
         persist-credentials: false
-        # The whole (small) history, for the ancestor check below.
-        fetch-depth: 0
     - shell: bash
       env:
         COMMIT: ${{ steps.lock.outputs.commit }}
-        PROVIDER: ${{ steps.lock.outputs.provider }}
+        WORKSPACE: ${{ github.workspace }}
       run: |
-        head=$(git -C template_harness rev-parse HEAD)
+        head=$(git -C .devkit rev-parse HEAD)
         if [ "$head" != "$COMMIT" ]; then
-          echo "harness-checkout: template_harness is at $head, not the locked $COMMIT" >&2
+          echo "harness-checkout: .devkit is at $head, not the locked $COMMIT" >&2
           exit 1
         fi
-        if [ -n "$PROVIDER" ] && ! git -C template_harness merge-base --is-ancestor "$PROVIDER" "$COMMIT"; then
-          echo "harness-checkout: harness.lock pins $COMMIT, which does not contain gui_forms/harness.lock's $PROVIDER; move File Manager's lock to it or later" >&2
-          exit 1
-        fi
+        rm -rf template_harness
+        mv .devkit/harness template_harness
         {
-          echo "HARNESS_WORKSPACE=$GITHUB_WORKSPACE"
-          echo "HARNESS_PROJECT=$GITHUB_WORKSPACE/template_harness/projects/file_manager.toml"
+          echo "HARNESS_PROJECT=$WORKSPACE/harness.toml"
+          echo "HARNESS_WORKSPACE=$WORKSPACE"
+          echo "GUI_FORMS_DEVKIT_CHECKS=strict"
         } >> "$GITHUB_ENV"
-        echo "template_harness at $COMMIT"
+        echo "devkit harness at $COMMIT"
