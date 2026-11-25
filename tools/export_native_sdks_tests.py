@@ -25,22 +25,22 @@ class ValidationTests(unittest.TestCase):
                 'gui_forms_ctest': 'passed', 'gui_forms_sdk_sha256': sdk_fingerprint(sdk)}
             path: Path = build / 'build-validation.json'
             path.write_text(json.dumps(receipt), encoding='utf-8')
-            require_validation(build, 'revision')
+            require_validation(build, 'revision', sdk)
             with self.assertRaisesRegex(RuntimeError, 'revision'):
-                require_validation(build, 'other')
+                require_validation(build, 'other', sdk)
             header.write_text('substituted', encoding='utf-8')
             with self.assertRaisesRegex(RuntimeError, 'changed'):
-                require_validation(build, 'revision')
+                require_validation(build, 'revision', sdk)
             header.write_text('tested', encoding='utf-8')
             receipt['gui_forms_ctest'] = 'externally supplied SDK'
             path.write_text(json.dumps(receipt), encoding='utf-8')
             with self.assertRaisesRegex(RuntimeError, 'together'):
-                require_validation(build, 'revision')
+                require_validation(build, 'revision', sdk)
             receipt['gui_forms_ctest'] = 'passed'
             receipt['frontend_ctest'] = 'failed'
             path.write_text(json.dumps(receipt), encoding='utf-8')
             with self.assertRaisesRegex(RuntimeError, 'together'):
-                require_validation(build, 'revision')
+                require_validation(build, 'revision', sdk)
 
 
 if __name__ == '__main__':

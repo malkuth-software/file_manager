@@ -62,6 +62,7 @@ jobs:
           python3 -B tools/backend_bundle_tests.py
           python3 -B tools/compiler_seed_tests.py
           python3 -B tools/native_build_tests.py
+          python3 -B tools/prebuilt_sdk_tests.py
           python3 -B tools/export_native_sdks_tests.py
           python3 -B tools/publish_release_tests.py
           python3 -B tools/native_installers_tests.py
@@ -228,17 +229,6 @@ jobs:
           fi
           python template_harness/harness/macos_runtime_manifest.py "$GUI_FORMS_LLVM_RUNTIME"
           python template_harness/harness/audit_macos_minimum.py "$GUI_FORMS_LLVM_RUNTIME/lib"
-      - uses: actions/cache/restore@v4
-        id: dependencies
-        with:
-          path: |
-            gui_forms/third_party/skia
-            gui_forms/third_party/harfbuzz
-            gui_forms/third_party/freetype
-            gui_forms/third_party/libunibreak
-            .build/native-${{ matrix.platform }}/gui-forms/_deps/gui_forms_miniaudio-src
-            .build/native-${{ matrix.platform }}/skia
-          key: file-manager-deps-v2-${{ matrix.platform }}-${{ steps.compiler.outputs.identity }}-${{ hashFiles('gui_forms/third_party/*.sh', 'gui_forms/third_party/*.patch', 'gui_forms/third_party/*.gn', 'gui_forms/cmake/Audio.cmake') }}
       - name: Check reference search behavior and listener ownership
         shell: bash
         run: node gui_forms/tests/api_reference_search_tests.js
@@ -247,6 +237,7 @@ jobs:
           python -B tools/backend_bundle_tests.py
           python -B tools/compiler_seed_tests.py
           python -B tools/native_build_tests.py
+          python -B tools/prebuilt_sdk_tests.py
           python -B gui_forms/tests/verify_install_tests.py
       - name: Build, test and package
         env:
@@ -283,7 +274,7 @@ jobs:
           set -euo pipefail
           build=.build/native-${{ matrix.platform }}
           python frontend/experiments/preview_admission/fixture.py "$build/preview-admission/data"
-          cmake -S frontend/experiments/preview_admission -B "$build/preview-admission/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$PWD/gui_forms/cmake/llvm22.cmake" -DCMAKE_PREFIX_PATH="$PWD/$build/gui-forms-sdk"
+          cmake -S frontend/experiments/preview_admission -B "$build/preview-admission/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$PWD/template_harness/harness/cmake/llvm22.cmake" -DCMAKE_PREFIX_PATH="$PWD/.sdk/gui-forms-sdk"
           cmake --build "$build/preview-admission/build" --parallel 4
           "$build/preview-admission/build/preview_admission" "$build/preview-admission/data" | tee "$build/preview-admission/forward.log"
           "$build/preview-admission/build/preview_admission" "$build/preview-admission/data" --reverse | tee "$build/preview-admission/reverse.log"
@@ -350,17 +341,6 @@ jobs:
       # Only main saves caches: a pull request's entries could be restored by
       # no other ref and evicted main's from the repository's 10 GB. The saved
       # object cache is this build's working set, not every generation.
-      - uses: actions/cache/save@v4
-        if: always() && github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.dependencies.outputs.cache-primary-key != '' && steps.dependencies.outputs.cache-hit != 'true'
-        with:
-          path: |
-            gui_forms/third_party/skia
-            gui_forms/third_party/harfbuzz
-            gui_forms/third_party/freetype
-            gui_forms/third_party/libunibreak
-            .build/native-${{ matrix.platform }}/gui-forms/_deps/gui_forms_miniaudio-src
-            .build/native-${{ matrix.platform }}/skia
-          key: ${{ steps.dependencies.outputs.cache-primary-key }}
       - name: Keep only the compiler cache entries this build used
         if: success() && github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: python template_harness/harness/ci_cache.py evict --since "$GUI_FORMS_JOB_START"

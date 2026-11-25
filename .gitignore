@@ -34,3 +34,6 @@ cache-manifest.json
 /notes/
 /notes-*/
 /projects/
+
+# The prebuilt GUI.Forms SDK (tools/build_native.py).
+/.sdk/

@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Build a development distribution using native tools; never install services.
 
-The toolkit is built by GUI.Forms' own tools/ci_build.py in the consumer layout
-it defines (gui_forms/ beside .build/native-<platform>/gui-forms/), so every
-compilation has the provider CI's configure options, toolchain file and paths,
-and a restored provider cache can hit. The frontend is configured with the
-same cmake/llvm22.cmake toolchain file against the installed SDK.
+GUI.Forms is never built here. The devkit harness (template_harness/, at
+harness.lock's commit) resolves the gui_forms/ submodule's commit to its
+build-<commit> release and unpacks that release's prebuilt SDK at the fixed
+path .sdk/gui-forms-sdk (resolve_gui_forms.py resolve --revision, then fetch;
+the major and platforms come from devkit.toml). GUI.Forms' native CI publishes
+a platform's SDK only after its build and tests passed. The submodule stays as
+the pin and for the provider's configure record and sanitizer profile
+(tools/ci_build.py), which this script imports but never runs as a build. The
+frontend is configured with the harness's cmake/llvm22.cmake toolchain file
+against the SDK.
 
 --gui-forms-lockstep names the machine's lockstep record instead
 (D:/malkuth/cache/lockstep/current-<target>.json, written by template_harness
@@ -30,18 +35,19 @@ from native_build_support import output, run, sdk_fingerprint, sha256
 from backend_bundle import install_bundle
 from fetch_build_inputs import FRONTEND_ONLY_PLATFORMS, MACOS_RUNTIME_LAYOUT, verify_source_pins
 
-PROVIDER_TOOLS: Path = ROOT / 'gui_forms/tools'
 # The pinned harness (harness.lock), checked out inside this workspace root by
 # template_harness/harness/lock.py or CI's harness-checkout step.
 HARNESS_TOOLS: Path = ROOT / 'template_harness/harness'
 # The harness tools read their product's names (environment variables, test
 # prefixes, source root) from HARNESS_PROJECT. This script and the frontend
-# configure it runs are File Manager's; the toolkit build it starts is
-# GUI.Forms' own, run as GUI.Forms' CI runs it, in this same workspace.
+# configure it runs are File Manager's.
 FILE_MANAGER_PROJECT: Path = ROOT / 'harness.toml'
-GUI_FORMS_PROJECT: Path = ROOT / 'template_harness/projects/gui_forms.toml'
-# The submodule's toolchain file; the default ToolkitSource and the CI SDK export use it.
-TOOLCHAIN_FILE: Path = ROOT / 'gui_forms/cmake/llvm22.cmake'
+# The harness's toolchain file; the default ToolkitSource and the CI SDK export use it.
+TOOLCHAIN_FILE: Path = HARNESS_TOOLS / 'cmake/llvm22.cmake'
+# Where resolve_gui_forms.py fetch unpacks the prebuilt SDK, whatever the revision.
+PREBUILT_SDK: Path = ROOT / '.sdk/gui-forms-sdk'
+# The GUI.Forms pin's major and platforms for the resolver (devkit.toml's format).
+DEVKIT_PIN: Path = ROOT / 'devkit.toml'
 # The one frontend test the bootstrap's smoke build runs.
 SMOKE_TEST: str = 'file_manager_frontend_model_tests'
 # The lockstep record's layout (harness/lockstep.py); another schema is refused.
@@ -104,16 +110,29 @@ def host_configuration() -> HostConfiguration:
     return result
 
 
-def submodule_source(supplied_sdk: Path | None) -> ToolkitSource:
-    """The pinned gui_forms/ submodule, and an SDK built from it unless one is supplied."""
+def fetch_prebuilt_sdk(revision: str, platform_name: str) -> Path:
+    """Resolve the pinned commit's build-<commit> release and unpack its SDK at PREBUILT_SDK."""
+    resolver: Path = HARNESS_TOOLS / 'resolve_gui_forms.py'
+    if not resolver.is_file():
+        raise RuntimeError('The devkit harness is not at ' + str(HARNESS_TOOLS) + '; check out harness.lock\'s '
+                           'commit there (.github/actions/harness-checkout, or the devkit bootstrap)')
+    run(sys.executable, '-B', resolver, 'resolve', '--devkit', DEVKIT_PIN, '--workspace', ROOT, '--revision', revision)
+    run(sys.executable, '-B', resolver, 'fetch', '--platform', platform_name, '--workspace', ROOT)
+    return PREBUILT_SDK
+
+
+def submodule_source(supplied_sdk: Path | None, platform_name: str) -> ToolkitSource:
+    """The gui_forms/ submodule's commit, and the prebuilt SDK of that commit unless one is supplied."""
     revision: str = git_output('-C', str(ROOT / 'gui_forms'), 'rev-parse', 'HEAD')
-    description: str = 'provider ci_build.py: native build, CTest and installed reference examples passed'
-    sdk: Path | None = None
+    description: str = 'prebuilt SDK of build-' + revision + ': GUI.Forms native CI built and tested it'
+    sdk: Path
     if supplied_sdk is not None:
         sdk = supplied_sdk.resolve()
         description = 'externally supplied'
+    else:
+        sdk = fetch_prebuilt_sdk(revision, platform_name)
     result: ToolkitSource = ToolkitSource(
-        source=ROOT / 'gui_forms', toolchain_file=TOOLCHAIN_FILE, font_dir=ROOT / 'gui_forms/assets/fonts',
+        source=ROOT / 'gui_forms', toolchain_file=TOOLCHAIN_FILE, font_dir=sdk / 'share/GUIForms/fonts',
         revision=revision, sdk=sdk, llvm_runtime='', description=description)
     return result
 
@@ -197,15 +216,6 @@ def select_macos_runtime(host: str, toolkit: ToolkitSource) -> None:
     runtime: str = os.environ['GUI_FORMS_LLVM_RUNTIME']
     os.environ['FILE_MANAGER_LLVM_RUNTIME'] = runtime
     run(sys.executable, HARNESS_TOOLS / 'macos_runtime_manifest.py', runtime)
-
-
-def build_toolkit(jobs: int, test_jobs: int) -> None:
-    """Build, test and install into .build/native-<platform>/gui-forms-sdk exactly as provider CI does."""
-    environment: dict[str, str] = dict(os.environ)
-    environment['HARNESS_PROJECT'] = str(GUI_FORMS_PROJECT)
-    environment['HARNESS_WORKSPACE'] = str(ROOT)
-    run(sys.executable, PROVIDER_TOOLS / 'ci_build.py', '--jobs', jobs, '--test-jobs', test_jobs,
-        environment=environment)
 
 
 def toolchain_identity(toolkit: ToolkitSource) -> dict[str, str]:
@@ -324,7 +334,7 @@ def main() -> None:
     if lockstep_record is not None:
         toolkit = lockstep_source(lockstep_record.resolve(), configuration)
     else:
-        toolkit = submodule_source(supplied_sdk)
+        toolkit = submodule_source(supplied_sdk, host + '-' + architecture)
     build: Path = ROOT / '.build' / f'native-{host}-{architecture}'
     build.mkdir(parents=True, exist_ok=True)
     record_source_state(build, 'before-build')
@@ -336,6 +346,7 @@ def main() -> None:
     toolkit_validation: str = 'passed'
     if toolkit.sdk is not None:
         sdk = toolkit.sdk
+    if supplied_sdk is not None or lockstep_record is not None:
         toolkit_validation = 'externally supplied SDK: ' + toolkit.description
     os.environ['BUILD_JOBS'] = str(jobs)
     os.environ.setdefault('CC', 'clang')
@@ -359,8 +370,6 @@ def main() -> None:
             bundle = arguments.backend_bundle
         install_bundle(bundle, build / 'components', target,
                        str(backend['revision']), str(hashes[target]))
-    if toolkit.sdk is None:
-        build_toolkit(jobs, test_jobs)
     revision: str = git_output('rev-parse', 'HEAD')
     toolkit_revision: str = toolkit.revision
     manifest_record: dict[str, object] = {
@@ -383,9 +392,9 @@ def main() -> None:
         # Installed header mtimes alone cannot protect a changed public C++ layout.
         run('cmake', '--build', frontend, '--target', 'clean')
     if smoke:
-        # At this GUI.Forms pin ci_build.py has already built and tested the
-        # whole toolkit (or the lockstep prefix was tested where it was
-        # built); the frontend contributes one test.
+        # GUI.Forms' CI tested the prebuilt SDK before publishing it (or the
+        # lockstep prefix was tested where it was built); the frontend
+        # contributes one test.
         run('cmake', '--build', frontend, '--target', SMOKE_TEST, '--parallel', jobs)
         os.environ['GUI_FORMS_FONT_DIR'] = str(toolkit.font_dir)
         run('ctest', '--test-dir', frontend, '--output-on-failure', '--timeout', '120',

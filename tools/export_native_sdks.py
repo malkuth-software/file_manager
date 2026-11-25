@@ -12,18 +12,18 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from build_native import TOOLCHAIN_FILE, HostConfiguration, host_configuration
+from build_native import PREBUILT_SDK, TOOLCHAIN_FILE, HostConfiguration, host_configuration
 from native_build_support import ROOT, git_output, run, sdk_fingerprint, sha256
 
 
-def require_validation(build: Path, revision: str) -> None:
+def require_validation(build: Path, revision: str, sdk: Path) -> None:
     receipt: dict[str, object] = json.loads(
         (build / 'build-validation.json').read_text(encoding='utf-8'))
     if receipt.get('source_revision') != revision:
         raise RuntimeError('Native build revision does not match this checkout')
     if receipt.get('frontend_ctest') != 'passed' or receipt.get('gui_forms_ctest') != 'passed':
         raise RuntimeError('Both SDKs must be built and tested together')
-    fingerprint: str = sdk_fingerprint(build / 'gui-forms-sdk')
+    fingerprint: str = sdk_fingerprint(sdk)
     if receipt.get('gui_forms_sdk_sha256') != fingerprint:
         raise RuntimeError('Validated GUI.Forms SDK changed after testing')
 
@@ -65,7 +65,7 @@ def verify_consumers(bundle: Path, scratch: Path, toolchain: Path) -> None:
 
 
 def export(build: Path, platform: str, revision: str) -> Path:
-    require_validation(build, revision)
+    require_validation(build, revision, PREBUILT_SDK)
     output: Path = build / 'sdk-dist'
     output.mkdir(exist_ok=True)
     archive_name: str = 'gui-forms-picker-' + platform + '-' + revision
@@ -78,7 +78,8 @@ def export(build: Path, platform: str, revision: str) -> Path:
         bundle: Path = scratch / archive_name
         gui: Path = bundle / 'gui-forms-sdk'
         picker: Path = bundle / 'picker-sdk'
-        run('cmake', '--install', build / 'gui-forms', '--prefix', gui)
+        # The prebuilt SDK the frontend was tested against, as fetched.
+        shutil.copytree(PREBUILT_SDK, gui, symlinks=True)
         run('cmake', '--install', build / 'frontend', '--prefix', picker,
             '--component', 'DocumentPicker')
         licenses: Path = picker / 'share/licenses/FileManagerDocumentPicker'
