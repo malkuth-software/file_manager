@@ -278,38 +278,55 @@ jobs:
           cmake --build "$build/preview-admission/build" --parallel 4
           "$build/preview-admission/build/preview_admission" "$build/preview-admission/data" | tee "$build/preview-admission/forward.log"
           "$build/preview-admission/build/preview_admission" "$build/preview-admission/data" --reverse | tee "$build/preview-admission/reverse.log"
+      # The profiled fixture is gui_forms_tests' macOS idle-visibility program
+      # (its --cpu-profile-hold mode). It is built here with symbols against the
+      # prebuilt SDK the frontend used; GUI.Forms itself is not configured. The
+      # fixture's two files come from gui_forms_tests at this commit.
+      - uses: actions/checkout@v4
+        if: always() && runner.os == 'macOS' && github.event_name == 'workflow_dispatch' && inputs.mac_cpu_profile
+        with:
+          repository: malkuth-software/gui_forms_tests
+          ref: 749176f02ffe384389db4bf42da1f027dcad5a8c
+          path: .build/native-macos-arm64/cpu-profile-fixture
+          sparse-checkout: |
+            tests/macos_idle_visibility_tests.mm
+            tests/macos_paint_cost_experiment.inc
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Build matching Release symbols for optional Mac CPU profiling
         id: mac-profile-build
         if: always() && runner.os == 'macOS' && github.event_name == 'workflow_dispatch' && inputs.mac_cpu_profile
         timeout-minutes: 10
         run: |
           set -euo pipefail
+          fixture="$PWD/.build/native-macos-arm64/cpu-profile-fixture"
           profile_build="$PWD/.build/native-macos-arm64/cpu-profile-build"
           profile_evidence="$PWD/.build/native-macos-arm64/cpu-profile"
           mkdir -p "$profile_evidence/symbols"
-          cmake -S gui_forms -B "$profile_build" -G Ninja \
+          cat > "$fixture/CMakeLists.txt" <<'CMAKE'
+          cmake_minimum_required(VERSION 3.25)
+          project(cpu_profile_fixture LANGUAGES C CXX OBJCXX)
+          find_package(GUIForms CONFIG REQUIRED)
+          add_executable(gui_forms_macos_idle_visibility_tests tests/macos_idle_visibility_tests.mm)
+          target_compile_options(gui_forms_macos_idle_visibility_tests PRIVATE -fobjc-arc)
+          target_link_libraries(gui_forms_macos_idle_visibility_tests PRIVATE GUIForms::Application)
+          CMAKE
+          cmake -S "$fixture" -B "$profile_build" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_TOOLCHAIN_FILE="$PWD/gui_forms/cmake/llvm22.cmake" \
-            '-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -g' \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/template_harness/harness/cmake/llvm22.cmake" \
+            -DCMAKE_PREFIX_PATH="$PWD/.sdk/gui-forms-sdk" -DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON \
             '-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -g' \
             '-DCMAKE_OBJCXX_FLAGS_RELEASE=-O3 -DNDEBUG -g' \
-            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-            -DGUI_FORMS_BUILD_GALLERY=OFF -DGUI_FORMS_BUILD_TESTS=ON \
-            -DGUI_FORMS_ENABLE_MACOS_HOST=ON -DGUI_FORMS_ENABLE_WINDOWS_HOST=OFF -DGUI_FORMS_ENABLE_LINUX_HOST=OFF \
-            -DGUI_FORMS_ENABLE_SKIA=ON -DGUI_FORMS_ENABLE_HARFBUZZ_TEXT=ON \
-            -DGUI_FORMS_BUILD_PREPARED_TEXT=OFF -DGUI_FORMS_BUILD_TEXT_MASKS=OFF \
-            -DGUI_FORMS_SKIA_PREBUILT=ON -DGUI_FORMS_SKIA_OUT="$PWD/.build/native-macos-arm64/skia" \
             2>&1 | tee "$profile_evidence/configure.log"
           cmake --build "$profile_build" --target gui_forms_macos_idle_visibility_tests --parallel 4 \
             2>&1 | tee "$profile_evidence/build.log"
-          profile_app="$profile_build/gui_forms_macos_idle_visibility_tests.app"
-          profile_executable="$profile_app/Contents/MacOS/gui_forms_macos_idle_visibility_tests"
+          profile_executable="$profile_build/gui_forms_macos_idle_visibility_tests"
           profile_symbols="$profile_evidence/symbols/gui_forms_macos_idle_visibility_tests.dSYM"
           xcrun dsymutil "$profile_executable" -o "$profile_symbols"
           xcrun dwarfdump --uuid "$profile_executable" > "$profile_evidence/symbols/executable-uuid.txt"
           xcrun dwarfdump --uuid "$profile_symbols" > "$profile_evidence/symbols/dsym-uuid.txt"
           test "$(awk '{print $2}' "$profile_evidence/symbols/executable-uuid.txt")" = "$(awk '{print $2}' "$profile_evidence/symbols/dsym-uuid.txt")"
-          ditto "$profile_app" "$profile_evidence/symbols/gui_forms_macos_idle_visibility_tests.app"
+          cp "$profile_executable" "$profile_evidence/symbols/gui_forms_macos_idle_visibility_tests"
           shasum -a 256 "$profile_executable" > "$profile_evidence/symbols/executable-sha256.txt"
       - name: Capture optional Mac CPU profiles and unprofiled controls
         if: always() && runner.os == 'macOS' && github.event_name == 'workflow_dispatch' && inputs.mac_cpu_profile && steps.mac-profile-build.outcome == 'success'
@@ -319,9 +336,9 @@ jobs:
           MAC_CPU_PROFILE_TEMPLATE: ${{ inputs.mac_cpu_profile_template }}
         run: |
           if [ "$MAC_CPU_PROFILE_TEMPLATE" = auto ] || [ -z "$MAC_CPU_PROFILE_TEMPLATE" ]; then
-            python3 -B tools/run_macos_cpu_profile.py
+            python3 -B tools/run_macos_cpu_profile.py --executable .build/native-macos-arm64/cpu-profile-build/gui_forms_macos_idle_visibility_tests
           else
-            python3 -B tools/run_macos_cpu_profile.py --template "$MAC_CPU_PROFILE_TEMPLATE"
+            python3 -B tools/run_macos_cpu_profile.py --executable .build/native-macos-arm64/cpu-profile-build/gui_forms_macos_idle_visibility_tests --template "$MAC_CPU_PROFILE_TEMPLATE"
           fi
       - name: Preserve optional Mac CPU profiles and matching symbols
         if: always() && runner.os == 'macOS' && github.event_name == 'workflow_dispatch' && inputs.mac_cpu_profile

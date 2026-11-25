@@ -9,7 +9,6 @@ from pathlib import Path
 import platform
 import re
 import shutil
-import sys
 import subprocess
 import tempfile
 import time
@@ -23,12 +22,23 @@ from native_macos_package import MacRequirements, mac_closure, mac_minimum_versi
 from collect_diagnostics import stop_owned_process
 from native_installers import InstallerResult, build_installer
 
-# GUI.Forms' package rules: its Windows system-DLL list and the compiler
-# runtime DLLs a statically linked LLVM 22 program must never import.
-PROVIDER_TOOLS: Path = ROOT / 'gui_forms/tools'
-if str(PROVIDER_TOOLS) not in sys.path:
-    sys.path.insert(0, str(PROVIDER_TOOLS))
-from package_programs import WINDOWS_FORBIDDEN_RUNTIME_DLL, WINDOWS_SYSTEM_DLLS  # noqa: E402
+# The Windows import policy, as GUI.Forms' tools/package_programs.py stated it at
+# the submodule's pin (8e28866): GUI.Forms' packaging moved to gui_forms_devkit,
+# so File Manager keeps its own copy. DLLs every supported Windows ships:
+WINDOWS_SYSTEM_DLLS: frozenset[str] = frozenset({
+    'kernel32.dll', 'user32.dll', 'gdi32.dll', 'advapi32.dll', 'comdlg32.dll', 'ole32.dll',
+    'oleaut32.dll', 'oleacc.dll', 'comctl32.dll', 'shell32.dll', 'shlwapi.dll', 'usp10.dll',
+    'windowscodecs.dll', 'ws2_32.dll', 'version.dll', 'imm32.dll', 'dwmapi.dll', 'ntdll.dll',
+    'msvcrt.dll', 'ucrtbase.dll', 'bcrypt.dll', 'secur32.dll', 'rpcrt4.dll', 'setupapi.dll',
+    'winspool.drv', 'winmm.dll', 'crypt32.dll', 'normaliz.dll', 'uxtheme.dll', 'msimg32.dll',
+    'shcore.dll', 'dbghelp.dll', 'psapi.dll', 'userenv.dll', 'iphlpapi.dll',
+    'uiautomationcore.dll',
+})
+# Compiler runtime DLLs no Windows package may import: the LLVM runtimes and
+# winpthreads are linked statically, and a GCC runtime is never packaged.
+WINDOWS_FORBIDDEN_RUNTIME_DLL: re.Pattern[str] = re.compile(
+    r'(libgcc_s_[a-z0-9_]+-\d+|libstdc\+\+-\d+|libgomp-\d+|libatomic-\d+|libssp-\d+|libquadmath-\d+'
+    r'|libc\+\+|libc\+\+abi|libunwind|libwinpthread-\d+)\.dll', re.IGNORECASE)
 
 WINDOWS_IMPORT_PATTERN: str = r'DLL Name:\s*(\S+)'
 

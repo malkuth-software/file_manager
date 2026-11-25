@@ -28,23 +28,21 @@ def require_validation(build: Path, revision: str, sdk: Path) -> None:
         raise RuntimeError('Validated GUI.Forms SDK changed after testing')
 
 
-def cache_options(build: Path) -> dict[str, str]:
-    options: dict[str, str] = {}
-    line: str
-    for line in (build / 'gui-forms' / 'CMakeCache.txt').read_text(encoding='utf-8').splitlines():
-        if line.startswith('GUI_FORMS_ENABLE_') or line.startswith('CMAKE_BUILD_TYPE:'):
-            name: str
-            value: str
-            name, value = line.split('=', 1)
-            options[name] = value
-    return options
+def sdk_record(sdk: Path) -> dict[str, object]:
+    """The prebuilt SDK's own record (resolve_gui_forms.py fetch): its release, revision, asset and digest."""
+    record: dict[str, object] = json.loads((sdk / 'devkit-sdk.json').read_text(encoding='utf-8'))
+    return record
 
 
 def verify_consumers(bundle: Path, scratch: Path, toolchain: Path) -> None:
-    """Configure and link copied, independent consumers against the relocated bundle.
+    """Configure and link a copied, independent consumer against the relocated bundle.
 
-    They use the bundle's own toolchain file (and, on macOS, its runtime
-    prefix), as a downstream consumer of the archive must.
+    It uses the bundle's own toolchain file (and, on macOS, its runtime
+    prefix), as a downstream consumer of the archive must. The picker's package
+    finds GUI.Forms in the bundle, so the consumer also checks the relocated
+    GUI.Forms SDK; the separate GUI.Forms example consumer
+    (gui_forms/examples/paint_contract) is gone, because the prebuilt SDK does
+    not install its examples and this export compiles no GUI.Forms source.
     """
     # Use copied, independent projects: no add_subdirectory into provider source.
     picker_source: Path = scratch / 'picker-consumer'
@@ -54,15 +52,6 @@ def verify_consumers(bundle: Path, scratch: Path, toolchain: Path) -> None:
         '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON',
         '-DCMAKE_TOOLCHAIN_FILE=' + str(toolchain), '-DCMAKE_PREFIX_PATH=' + prefix)
     run('cmake', '--build', scratch / 'picker-build', '--parallel', 2)
-    # Native Application verification links the host library but does not launch UI.
-    application_source: Path = scratch / 'application-consumer'
-    shutil.copytree(ROOT / 'gui_forms/examples/paint_contract', application_source)
-    run('cmake', '-S', application_source, '-B', scratch / 'application-build', '-G', 'Ninja',
-        '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON',
-        '-DGUI_FORMS_EXAMPLE_NATIVE=ON', '-DCMAKE_TOOLCHAIN_FILE=' + str(toolchain),
-        '-DCMAKE_PREFIX_PATH=' + prefix)
-    run('cmake', '--build', scratch / 'application-build', '--parallel', 2)
-
 
 def export(build: Path, platform: str, revision: str) -> Path:
     require_validation(build, revision, PREBUILT_SDK)
@@ -105,12 +94,12 @@ def export(build: Path, platform: str, revision: str) -> Path:
             'schema': 1, 'provider_revision': revision, 'platform': platform,
             'gui_forms_source_revision': git_output('-C', str(ROOT / 'gui_forms'), 'rev-parse', 'HEAD'),
             'backend_source_revision': git_output('-C', str(ROOT / 'backend'), 'rev-parse', 'HEAD'),
-            'build_options': cache_options(build),
+            'gui_forms_sdk': sdk_record(PREBUILT_SDK),
             'gui_forms_sha256': sdk_fingerprint(gui),
             'picker_sha256': sdk_fingerprint(picker),
             'toolchain': 'LLVM 22.1.8; configure consumers with cmake/llvm22.cmake from this archive' +
                          ('; set GUI_FORMS_LLVM_RUNTIME to llvm-runtime/' if platform == 'macos-arm64' else ''),
-            'validation': 'relocated independent Application and picker configure/link passed',
+            'validation': 'relocated independent picker consumer configure/link passed',
             'prepared_text_availability': 'not asserted by this packaging receipt'}
         (bundle / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
         temporary_archive: str = shutil.make_archive(str(scratch / 'verified-sdk'), 'zip', bundle)
