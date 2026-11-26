@@ -37,7 +37,7 @@ endif()
 file(READ "${FILE_MANAGER_GUI_FORMS_MANIFEST}" FILE_MANAGER_MANIFEST_JSON)
 string(JSON FILE_MANAGER_MANIFEST_ID GET "${FILE_MANAGER_MANIFEST_JSON}" identity id)
 
-find_package(GUIForms 0.2 REQUIRED CONFIG)
+find_package(GUIForms 1.0 REQUIRED CONFIG)
 if(NOT TARGET GUIForms::Application)
     message(FATAL_ERROR "Named GUI.Forms package has no GUIForms::Application target")
 endif()
@@ -55,12 +55,8 @@ if(WIN32 AND NOT MSVC)
     # GUI.Forms' DLLs only (StageWindowsRuntime.cmake rejects anything else).
     add_link_options(-static)
 endif()
-# The SDK's shared libraries a packaged program loads: Application, and
-# Threading, which Application links (GUI.Forms 0.2 made it shared).
-set(FILE_MANAGER_GUI_FORMS_RUNTIME_TARGETS GUIForms::Application)
-if(TARGET GUIForms::Threading)
-    list(APPEND FILE_MANAGER_GUI_FORMS_RUNTIME_TARGETS GUIForms::Threading)
-endif()
+# GUI.Forms 1.0 links into the program as one static module and ships no
+# shared library, so a package stages no GUI.Forms runtime beside the program.
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
 
 set(FILE_MANAGER_WEB_FORMS_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../web_forms")
@@ -234,16 +230,6 @@ add_custom_command(TARGET file_manager POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory
             "$<TARGET_BUNDLE_DIR:file_manager>/Contents/Frameworks"
     VERBATIM)
-foreach(FILE_MANAGER_RUNTIME_TARGET IN LISTS FILE_MANAGER_GUI_FORMS_RUNTIME_TARGETS)
-    add_custom_command(TARGET file_manager POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "$<TARGET_FILE:${FILE_MANAGER_RUNTIME_TARGET}>"
-                "$<TARGET_BUNDLE_DIR:file_manager>/Contents/Frameworks/$<TARGET_FILE_NAME:${FILE_MANAGER_RUNTIME_TARGET}>"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "$<TARGET_FILE:${FILE_MANAGER_RUNTIME_TARGET}>"
-                "$<TARGET_BUNDLE_DIR:file_manager>/Contents/Frameworks/$<TARGET_SONAME_FILE_NAME:${FILE_MANAGER_RUNTIME_TARGET}>"
-        VERBATIM)
-endforeach()
 add_custom_command(TARGET file_manager POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${GUIForms_FONT_DIR}"
@@ -281,15 +267,6 @@ else()
         OUTPUT_NAME "File Manager"
         BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN"
         BUILD_WITH_INSTALL_RPATH TRUE)
-    foreach(FILE_MANAGER_RUNTIME_TARGET IN LISTS FILE_MANAGER_GUI_FORMS_RUNTIME_TARGETS)
-        add_custom_command(TARGET file_manager POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "$<TARGET_FILE:${FILE_MANAGER_RUNTIME_TARGET}>"
-                "$<TARGET_FILE_DIR:file_manager>/$<TARGET_SONAME_FILE_NAME:${FILE_MANAGER_RUNTIME_TARGET}>"
-            VERBATIM)
-        install(FILES "$<TARGET_FILE:${FILE_MANAGER_RUNTIME_TARGET}>"
-            DESTINATION . RENAME "$<TARGET_SONAME_FILE_NAME:${FILE_MANAGER_RUNTIME_TARGET}>")
-    endforeach()
     add_custom_command(TARGET file_manager POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${GUIForms_FONT_DIR}" "$<TARGET_FILE_DIR:file_manager>/fonts"

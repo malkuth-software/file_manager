@@ -248,8 +248,8 @@ def generate_gui_typography(
     report_path = output_dir / f"{unit}.gui_typography.json"
     header_lines = [
         "#pragma once", "", "#include <cstddef>",
-        '#include "gui_forms/controls/button_base/button_base.hpp"',
-        '#include "gui_forms/controls/label/label.hpp"', "",
+        '#include "gui_forms/controls/button_base.hpp"',
+        '#include "gui_forms/controls/label.hpp"', "",
         f"namespace {namespace} {{", "",
         "bool has_native_typography(std::size_t node_index) noexcept;",
         "gui_forms::FontSpec make_native_font(std::size_t node_index);",
