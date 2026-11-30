@@ -373,6 +373,48 @@ jobs:
         with:
           path: .ccache
           key: ${{ steps.objects.outputs.cache-primary-key }}
+      # The published compiler cache (template_harness projects/file_manager.toml
+      # ci.cache_asset_prefix), as GUI.Forms publishes its own: this passing
+      # build's working set, toolkit and frontend objects, with its
+      # cache-manifest.json (template_harness harness/cache_manifest.py) and,
+      # on macOS, the runtime it compiled against. A fresh workspace and the
+      # harness's bootstrap proof restore it (restore_local.py cache) instead
+      # of compiling cold. The provider seed's manifest, which the evidence
+      # upload keeps, is set aside while this one is written.
+      - name: Archive the compiler cache for fresh workspaces
+        id: cache-archive
+        if: success() && github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          COMPILER_IDENTITY: ${{ steps.compiler.outputs.identity }}
+        run: |
+          set -eu
+          mkdir -p .ci
+          seed=false
+          if [ -f cache-manifest.json ]; then
+            mv cache-manifest.json .ci/seed-cache-manifest.json
+            seed=true
+          fi
+          python template_harness/harness/cache_manifest.py "$PLATFORM" "$COMPILER_IDENTITY"
+          archive="file-manager-cache-$PLATFORM.tar.gz"
+          if [ "$RUNNER_OS" = macOS ]; then
+            tar -czf "$archive" .ccache cache-manifest.json .build/toolchain/llvm-22.1.8-macos14
+          else
+            tar -czf "$archive" .ccache cache-manifest.json
+          fi
+          mv cache-manifest.json .ci/file-manager-cache-manifest.json
+          if [ "$seed" = true ]; then
+            mv .ci/seed-cache-manifest.json cache-manifest.json
+          fi
+      # Not file-manager-*: the publish job releases every file-manager-* artifact.
+      - uses: actions/upload-artifact@v4
+        if: steps.cache-archive.outcome == 'success'
+        with:
+          name: compiler-cache-${{ matrix.platform }}
+          path: file-manager-cache-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
       - name: Upload verified development archive
         uses: actions/upload-artifact@v4
         with:
@@ -469,6 +511,51 @@ jobs:
           python3 -B tools/publish_release.py --dist dist
           --version "0.1.${{ github.run_number }}" --commit "${{ github.sha }}"
           --repository "${{ github.repository }}"
+  # Each platform whose native job passed on a push to main publishes its
+  # compiler cache into the build-<commit> pre-release (template_harness
+  # harness/publish_cache.py's publish, which refuses to replace a published
+  # archive with different bytes), whatever the other platforms did. The
+  # harness's bootstrap proof restores it in an empty workspace instead of
+  # compiling the toolkit and the frontend cold.
+  publish-cache:
+    name: Publish the compiler caches
+    needs: native
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: file-manager-publish-cache-${{ github.sha }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/harness-checkout
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: compiler-cache-*
+          path: caches
+          merge-multiple: true
+      - name: Publish each passing platform's compiler cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          found=false
+          for archive in caches/file-manager-cache-*.tar.gz; do
+            [ -f "$archive" ] || continue
+            found=true
+            PYTHONPATH=template_harness/harness python3 -B -c \
+              'import sys; from pathlib import Path; import publish_cache; publish_cache.publish(sys.argv[1], sys.argv[2], Path(sys.argv[3]))' \
+              "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$archive"
+            echo "Published $(basename "$archive") into build-$GITHUB_SHA"
+          done
+          if [ "$found" = false ]; then
+            echo "No platform passed; no compiler cache to publish"
+          fi
   # After the saving jobs of a push to main: delete the cache entries each new
   # save superseded, keeping the newest of each family (template_harness
   # harness/ci_cache.py prune). The only job with actions: write.
