@@ -40,6 +40,8 @@ jobs:
   house-style:
     name: House-style spelling and lifetime checks
     runs-on: ubuntu-24.04
+    # Under a minute in the runs of 2026-10-27 (0.3 at most); no limit was set.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -98,7 +100,17 @@ jobs:
             shell: 'msys2 {0}'
             frontend_only: false
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
+    # The CI budget (template_harness docs/ci.md, owner 2026-11-30): a job
+    # over 50 minutes is a problem, and a job that no longer fits is split or
+    # cached, never given a longer limit. The 33 runs of 2026-10-27, the last
+    # this workflow ran, took at most 20.9 minutes a job (linux-x64, with the
+    # sanitizer suite; macos-arm64 12.5, linux-arm64 8.7, windows-x64 7.1).
+    # What keeps it there: main's object cache (file-manager-objects-v2),
+    # merged with the pinned provider's published toolkit objects and its
+    # macOS runtime (fetch_build_inputs.py), the dependency cache and the
+    # Ubuntu package cache; this job's own published cache (publish-cache)
+    # is what a fresh workspace restores.
+    timeout-minutes: 50
     env:
       GUI_FORMS_RUNNER: ${{ matrix.runner }}
       FILE_MANAGER_RUNNER: ${{ matrix.runner }}
@@ -556,6 +568,17 @@ jobs:
           if [ "$found" = false ]; then
             echo "No platform passed; no compiler cache to publish"
           fi
+      # As GUI.Forms keeps its build-<commit> pre-releases (template_harness
+      # harness/prune_cache_releases.py): the 5 newest, main's latest among
+      # them, and any revision packaging/pinned_cache_revisions.json pins;
+      # every older one is deleted with its tag. Application releases (v*)
+      # are never touched.
+      - name: Delete superseded compiler-cache releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 -B template_harness/harness/prune_cache_releases.py --keep 5
+          --pinned packaging/pinned_cache_revisions.json --apply
   # After the saving jobs of a push to main: delete the cache entries each new
   # save superseded, keeping the newest of each family (template_harness
   # harness/ci_cache.py prune). The only job with actions: write.

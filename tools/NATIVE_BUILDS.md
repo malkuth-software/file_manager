@@ -403,3 +403,8 @@ template_harness `projects/file_manager.toml` names it
 fresh workspace (`restore_local.py cache`, and the harness's bootstrap proof)
 restores it instead of compiling the toolkit and the frontend cold (owner,
 2026-11-30: every CI job, cold ones included, under the 30-minute budget).
+The `publish-cache` job then deletes the older `build-<commit>` pre-releases
+(template_harness `harness/prune_cache_releases.py --keep 5`), keeping the
+five newest and any revision `packaging/pinned_cache_revisions.json` pins.
+Every job has a limit of 50 minutes or less: the native job took at most
+20.9 minutes in the runs of 2026-10-27.
