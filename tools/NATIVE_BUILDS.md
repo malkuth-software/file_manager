@@ -390,3 +390,21 @@ Provider seeds are optional; unavailable seeds fall back to ordinary compilation
 Consumer CTest and package verification always run. Toolkit development-only
 profile tests now belong to the provider workflow. No linker policy or runtime
 feature changed as a consequence of caching.
+
+Every passing push to main also publishes File Manager's own compiler cache,
+`file-manager-cache-<platform>.tar.gz` (the build's working set of toolkit and
+frontend objects, its `cache-manifest.json` from template_harness
+`harness/cache_manifest.py`, and on macOS the runtime), into the
+`build-<commit>` pre-release, as GUI.Forms publishes its own: the native job
+archives it after the eviction, and the `publish-cache` job publishes each
+passing platform's archive with template_harness `harness/publish_cache.py`.
+template_harness `projects/file_manager.toml` names it
+(`ci.cache_asset_prefix`), so once `harness.lock` pins that project file a
+fresh workspace (`restore_local.py cache`, and the harness's bootstrap proof)
+restores it instead of compiling the toolkit and the frontend cold (owner,
+2026-11-30: every CI job, cold ones included, under the 30-minute budget).
+The `publish-cache` job then deletes the older `build-<commit>` pre-releases
+(template_harness `harness/prune_cache_releases.py --keep 5`), keeping the
+five newest and any revision `packaging/pinned_cache_revisions.json` pins.
+Every job has a limit of 50 minutes or less: the native job took at most
+20.9 minutes in the runs of 2026-10-27.
