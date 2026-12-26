@@ -11,13 +11,13 @@
   },
   "gui_forms": {
     "repository": "malkuth-software/gui_forms",
-    "revision": "8e28866639687cf218cff20154920a79b0fe924f",
-    "release": "build-8e28866639687cf218cff20154920a79b0fe924f",
+    "revision": "37ec230eb5938c93496ea21e47b58e42c690e3a0",
+    "release": "build-37ec230eb5938c93496ea21e47b58e42c690e3a0",
     "sha256": {
-      "macos-arm64": "f9d434aeb86aaae639461c2e47f65bb2872f991cb40d6366510c2a7eb4a8079a",
-      "linux-x64": "0ce5913dbe0f56668ae92f9f5956c78094596774643c3c27e467be4192717dfa",
-      "linux-arm64": "0d25024a45b697a4934f06110b6ccafbcce65fab256a9b765bf49a468e51d518",
-      "windows-x64": "8daf6985595b87c2a987d951a6287cd6308491be80c1899d092e67e6156d434c"
+      "macos-arm64": "519b9f95370616d9180e6faafddad08da77b5386d937d89f35837d56715f08a0",
+      "linux-x64": "a406113b293fde8cfcb4fe1d0df4657b066d30d51081a7b0b2b4cd720869a414",
+      "linux-arm64": "72a38604440970d47000f25e4f63e6acb8fbc3893e3daf7fdc7245da8575d3e9",
+      "windows-x64": "f05a96761fc1596312720725d0ce24cd2855527adfdcaa50abe4f3cf15e6afe2"
     }
   }
 }

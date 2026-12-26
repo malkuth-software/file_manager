@@ -23,12 +23,12 @@ from native_macos_package import MacRequirements, mac_closure, mac_minimum_versi
 from collect_diagnostics import stop_owned_process
 from native_installers import InstallerResult, build_installer
 
-# GUI.Forms' package rules: its Windows system-DLL list and the compiler
-# runtime DLLs a statically linked LLVM 22 program must never import.
+# GUI.Forms' package rules: its Windows system-DLL list and the C and C++
+# runtime DLLs a program on STXlib's own runtime must never import.
 PROVIDER_TOOLS: Path = ROOT / 'gui_forms/tools'
 if str(PROVIDER_TOOLS) not in sys.path:
     sys.path.insert(0, str(PROVIDER_TOOLS))
-from package_programs import WINDOWS_FORBIDDEN_RUNTIME_DLL, WINDOWS_SYSTEM_DLLS  # noqa: E402
+from package_notices import WINDOWS_FORBIDDEN_RUNTIME_DLL, WINDOWS_SYSTEM_DLLS  # noqa: E402
 
 WINDOWS_IMPORT_PATTERN: str = r'DLL Name:\s*(\S+)'
 
@@ -39,11 +39,11 @@ def check_windows_imports(package: Path) -> list[str]:
     Returns one report line per binary. Bundled service executables under
     components/ are the backend's tested bytes and are not inspected here.
     """
-    objdump: str | None = shutil.which('objdump')
+    # llvm-objdump first, as GUI.Forms' check_windows_sdk_imports: the pinned
+    # LLVM ships it, and a bare objdump on PATH can be another binutils.
+    objdump: str | None = shutil.which('llvm-objdump') or shutil.which('objdump')
     if objdump is None:
-        objdump = shutil.which('llvm-objdump')
-    if objdump is None:
-        raise RuntimeError('objdump (or llvm-objdump) is needed to check the package imports')
+        raise RuntimeError('llvm-objdump (or objdump) is needed to check the package imports')
     packaged: set[str] = set()
     binaries: list[Path] = []
     path: Path
@@ -61,10 +61,11 @@ def check_windows_imports(package: Path) -> list[str]:
         name: str
         for name in names:
             key: str = name.lower()
+            # Before the system forwarders: the api-ms-win-crt ones are forbidden.
+            if WINDOWS_FORBIDDEN_RUNTIME_DLL.fullmatch(name):
+                raise RuntimeError(f'{binary.name} imports the runtime {name}')
             if key in WINDOWS_SYSTEM_DLLS or key.startswith(('api-ms-win-', 'ext-ms-win-')):
                 continue
-            if WINDOWS_FORBIDDEN_RUNTIME_DLL.fullmatch(name):
-                raise RuntimeError(f'{binary.name} imports the compiler runtime {name}')
             if key not in packaged:
                 raise RuntimeError(f'{binary.name} imports {name}, which is neither a system DLL nor packaged')
             own.append(name)
@@ -290,7 +291,7 @@ def main() -> None:
         'linux_baseline': 'Ubuntu 24.04, X11 or XWayland, system X11/ATK/AT-SPI libraries; xdg-utils for default Open' if host == 'linux' else None,
         'macos_requirements': macos_requirements if host == 'macos' else None,
         'windows_imports': windows_imports if host == 'windows' else None,
-        'toolchain': 'LLVM 22.1.8 through gui_forms/cmake/llvm22.cmake; see gui-forms-consumption.json',
+        'toolchain': 'LLVM 23.1.7 through the pinned harness; see gui-forms-consumption.json',
         'executable': receipt_executable,
         'executable_sha256': sha256(executable),
         'font_rights': 'Portsmouth owner-supplied evaluation fonts; production redistribution-rights gate remains open; attribution retained',

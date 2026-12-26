@@ -19,11 +19,12 @@ __pycache__/
 .ccache/
 cache-manifest.json
 
-# Written at the workspace root by the provider's CI tools: its state
-# directory and the Windows toolchain archive it restores.
+# Written at the workspace root by the harness's tools: their state
+# directory (with the Windows own runtime), the restored Windows tools and the
+# patched macOS linker (.toolchain/), and the bootstrap's downloads.
 /.ci/
-/gui-forms-toolchain-windows-x64.tar.zst
-/gui-forms-toolchain-windows-x64.json
+/.toolchain/
+/.bootstrap/
 
 # The harness workspace (template_harness/docs/adopting.md, "root layout"):
 # File Manager is the workspace root, so the pinned harness, the bootstrap's

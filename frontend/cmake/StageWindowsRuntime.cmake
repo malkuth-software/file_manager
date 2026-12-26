@@ -4,10 +4,10 @@ endif()
 if(NOT DEFINED EXECUTABLE)
     message(FATAL_ERROR "Runtime check requires an executable")
 endif()
-# The executable links the LLVM runtimes statically (-static), and its
-# GUI.Forms DLLs were staged beside it from the SDK. Resolve imports against
-# that directory alone: a DLL found nowhere else, such as libc++.dll or
-# libunwind.dll from the toolchain, is reported unresolved and stops the build.
+# The executable links libc++ and STXlib's runtime statically (the own
+# runtime toolchain), and its GUI.Forms DLLs were staged beside it from the
+# SDK. Resolve imports against that directory alone: a DLL found nowhere else,
+# such as a C or C++ runtime DLL, is reported unresolved and stops the build.
 get_filename_component(destination "${EXECUTABLE}" DIRECTORY)
 file(GET_RUNTIME_DEPENDENCIES
     EXECUTABLES "${EXECUTABLE}"

@@ -52,7 +52,8 @@ import, and export profiles without linking the File Manager executable.
 Ordinary picker browsing does not require Engine; acceptance revalidates both
 the filesystem observation and the Orchestrator selection-session state.
 
-Native Windows development build (MSYS2 CLANG64):
+Native Windows development build (the harness's pinned LLVM 23.1.7 tools, for
+`x86_64-pc-windows-msvc` on STXlib's own runtime; `tools/NATIVE_BUILDS.md`):
 
 ```powershell
 ./tools/Build-Windows.ps1 -Component Toolkit -Jobs 2 -Test
@@ -60,8 +61,8 @@ Native Windows development build (MSYS2 CLANG64):
 ```
 
 Run `frontend/.build/shadow-windows-clang/File Manager.exe` from the resulting
-build directory. CMake stages the GUI.Forms DLL, its CLANG64 runtime dependency
-closure, fonts, and dependency notices beside the executable. This is a
+build directory. CMake stages the GUI.Forms DLLs, fonts, and dependency
+notices beside the executable; the C and C++ runtimes are linked statically. This is a
 local development layout, not an installer or a release-ready distribution.
 The current ergonomic changes and native verification record are in
 `notes:planning/frontend/DAILY_BROWSING_2026-09-29.md`.

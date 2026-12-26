@@ -4,8 +4,13 @@
 The toolkit is built by GUI.Forms' own tools/ci_build.py in the consumer layout
 it defines (gui_forms/ beside .build/native-<platform>/gui-forms/), so every
 compilation has the provider CI's configure options, toolchain file and paths,
-and a restored provider cache can hit. The frontend is configured with the
-same cmake/llvm22.cmake toolchain file against the installed SDK.
+and a restored provider cache can hit. The frontend is configured against the
+installed SDK as the harness's example app is: on macOS and Linux with the
+harness's harness/cmake/llvm.cmake and the LLVM runtime prefix in
+FILE_MANAGER_LLVM_RUNTIME; on Windows, built as the SDK was, for
+x86_64-pc-windows-msvc on STXlib's own runtime, with GUI.Forms'
+cmake/llvm-windows-msvc.cmake, GUI_FORMS_MSVC_RUNTIME=OWN and the three own
+runtime settings (gui_forms/tools/own_runtime.py build prints them).
 
 --gui-forms-lockstep names the machine's lockstep record instead
 (D:/malkuth/cache/lockstep/current-<target>.json, written by template_harness
@@ -23,25 +28,36 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import subprocess
 import sys
 from types import ModuleType
 from native_build_support import ROOT, BuildValidation, git_output, record_source_state
 from native_build_support import output, run, sdk_fingerprint, sha256
 from backend_bundle import install_bundle
-from fetch_build_inputs import FRONTEND_ONLY_PLATFORMS, MACOS_RUNTIME_LAYOUT, verify_source_pins
+from fetch_build_inputs import FRONTEND_ONLY_PLATFORMS, HARNESS_TOOLS, MACOS_RUNTIME_LAYOUT, verify_source_pins
+import build_environment
+import linux_runtime_manifest
 
 PROVIDER_TOOLS: Path = ROOT / 'gui_forms/tools'
-# The pinned harness (harness.lock), checked out inside this workspace root by
-# template_harness/harness/lock.py or CI's harness-checkout step.
-HARNESS_TOOLS: Path = ROOT / 'template_harness/harness'
 # The harness tools read their product's names (environment variables, test
 # prefixes, source root) from HARNESS_PROJECT. This script and the frontend
 # configure it runs are File Manager's; the toolkit build it starts is
 # GUI.Forms' own, run as GUI.Forms' CI runs it, in this same workspace.
 FILE_MANAGER_PROJECT: Path = ROOT / 'template_harness/projects/file_manager.toml'
 GUI_FORMS_PROJECT: Path = ROOT / 'template_harness/projects/gui_forms.toml'
-# The submodule's toolchain file; the default ToolkitSource and the CI SDK export use it.
-TOOLCHAIN_FILE: Path = ROOT / 'gui_forms/cmake/llvm22.cmake'
+# The frontend's toolchain file on macOS and Linux: the pinned harness's, as
+# its example app configures with. It reads FILE_MANAGER_LLVM_RUNTIME.
+TOOLCHAIN_FILE: Path = HARNESS_TOOLS / 'cmake/llvm.cmake'
+# On Windows the SDK's own: a program links the SDK only when it is built as
+# the SDK was (x86_64-pc-windows-msvc on STXlib's own runtime).
+WINDOWS_TOOLCHAIN_FILE: Path = ROOT / 'gui_forms/cmake/llvm-windows-msvc.cmake'
+# The Windows own runtime: GUI.Forms' tool that builds it (or reuses a build
+# whose stamp matches), the three settings its toolchain reads, and where it
+# goes, as the harness's projects/gui_forms.toml prepares it.
+OWN_RUNTIME_TOOL: Path = PROVIDER_TOOLS / 'own_runtime.py'
+OWN_RUNTIME_SETTINGS: tuple[str, ...] = ('GUI_FORMS_OWN_RUNTIME_SOURCE', 'GUI_FORMS_OWN_RUNTIME_PREFIX',
+                                         'GUI_FORMS_LIBCXX_PREFIX')
+OWN_RUNTIME_DIRECTORIES: dict[str, str] = {'x64': '.ci/own-runtime', 'arm64': '.ci/own-runtime-arm64'}
 # The one frontend test the bootstrap's smoke build runs.
 SMOKE_TEST: str = 'file_manager_frontend_model_tests'
 # The lockstep record's layout (harness/lockstep.py); another schema is refused.
@@ -112,8 +128,11 @@ def submodule_source(supplied_sdk: Path | None) -> ToolkitSource:
     if supplied_sdk is not None:
         sdk = supplied_sdk.resolve()
         description = 'externally supplied'
+    toolchain_file: Path = TOOLCHAIN_FILE
+    if host_configuration().host == 'windows':
+        toolchain_file = WINDOWS_TOOLCHAIN_FILE
     result: ToolkitSource = ToolkitSource(
-        source=ROOT / 'gui_forms', toolchain_file=TOOLCHAIN_FILE, font_dir=ROOT / 'gui_forms/assets/fonts',
+        source=ROOT / 'gui_forms', toolchain_file=toolchain_file, font_dir=ROOT / 'gui_forms/assets/fonts',
         revision=revision, sdk=sdk, llvm_runtime='', description=description)
     return result
 
@@ -179,24 +198,95 @@ def provider_build_module(toolkit: ToolkitSource) -> ModuleType:
     return module
 
 
-def select_macos_runtime(host: str, toolkit: ToolkitSource) -> None:
-    """Point cmake/llvm22.cmake at the LLVM 22.1.8 macOS 14 runtime and verify it byte for byte.
+def default_runtime(host: str) -> Path:
+    """Where the harness puts this host's LLVM runtime in the workspace (restore_local.py runtime_target).
 
-    The provider cache archive carries the runtime at MACOS_RUNTIME_LAYOUT
-    (tools/fetch_build_inputs.py restores it). A lockstep record's runtime wins,
-    then an explicit GUI_FORMS_LLVM_RUNTIME.
-    FILE_MANAGER_LLVM_RUNTIME, the harness's name for this project, is set to
-    the same prefix; GUI.Forms' toolchain file reads GUI_FORMS_LLVM_RUNTIME.
+    macOS: the macOS 14 runtime, which the provider cache archive also
+    carries (tools/fetch_build_inputs.py restores it). Linux: the static
+    runtime for this host's C library and architecture.
     """
-    if host != 'macos':
+    if host == 'macos':
+        return ROOT / MACOS_RUNTIME_LAYOUT
+    name: str = linux_runtime_manifest.runtime_directory_name(linux_runtime_manifest.c_library(),
+                                                              platform.machine())
+    result: Path = ROOT / build_environment.RUNTIME_DIRECTORY / name
+    return result
+
+
+def select_runtime(host: str, toolkit: ToolkitSource) -> None:
+    """Name the LLVM runtime both toolchain files link, and verify it with the harness's manifest check.
+
+    macOS and Linux only; the Windows runtime is the own runtime
+    (select_own_runtime). A lockstep record's runtime wins, then an explicit
+    GUI_FORMS_LLVM_RUNTIME, then FILE_MANAGER_LLVM_RUNTIME (the harness's
+    name for this project, which its bootstrap and native workflow set), then
+    default_runtime. Both variables are set to the one prefix: GUI.Forms'
+    cmake/llvm.cmake reads GUI_FORMS_LLVM_RUNTIME, the harness's
+    FILE_MANAGER_LLVM_RUNTIME.
+    """
+    if host not in ('macos', 'linux'):
         return
-    if toolkit.llvm_runtime:
-        os.environ['GUI_FORMS_LLVM_RUNTIME'] = toolkit.llvm_runtime
-    if not os.environ.get('GUI_FORMS_LLVM_RUNTIME'):
-        os.environ['GUI_FORMS_LLVM_RUNTIME'] = str(ROOT / MACOS_RUNTIME_LAYOUT)
-    runtime: str = os.environ['GUI_FORMS_LLVM_RUNTIME']
+    runtime: str = (toolkit.llvm_runtime or os.environ.get('GUI_FORMS_LLVM_RUNTIME', '')
+                    or os.environ.get('FILE_MANAGER_LLVM_RUNTIME', '') or str(default_runtime(host)))
+    os.environ['GUI_FORMS_LLVM_RUNTIME'] = runtime
     os.environ['FILE_MANAGER_LLVM_RUNTIME'] = runtime
-    run(sys.executable, HARNESS_TOOLS / 'macos_runtime_manifest.py', runtime)
+    verifier: str = 'macos_runtime_manifest.py' if host == 'macos' else 'linux_runtime_manifest.py'
+    run(sys.executable, HARNESS_TOOLS / verifier, runtime)
+
+
+def printed_settings(lines: list[str]) -> dict[str, str]:
+    """The own runtime settings among `NAME=value` lines (own_runtime.py build prints them last)."""
+    settings: dict[str, str] = {}
+    line: str
+    for line in lines:
+        name: str
+        separator: str
+        value: str
+        name, separator, value = line.strip().partition('=')
+        if separator and name in OWN_RUNTIME_SETTINGS:
+            settings[name] = value
+    return settings
+
+
+def select_own_runtime(configuration: HostConfiguration, jobs: int) -> None:
+    """On Windows, put the own runtime's three settings in the environment for both builds.
+
+    GUI.Forms' ci_build.py reads them from the environment and the frontend
+    configure passes them on (own_runtime_options). When the environment
+    already names all three they are used; otherwise own_runtime.py builds
+    the runtime into OWN_RUNTIME_DIRECTORIES (fetching STXlib and the LLVM
+    source; a build whose stamp matches is reused) and prints them.
+    """
+    if configuration.host != 'windows':
+        return
+    if all(os.environ.get(name, '') for name in OWN_RUNTIME_SETTINGS):
+        return
+    out: Path = ROOT / OWN_RUNTIME_DIRECTORIES[configuration.architecture]
+    command: list[str] = [sys.executable, '-B', str(OWN_RUNTIME_TOOL), 'build', '--arch', configuration.architecture,
+                          '--out', str(out), '--jobs', str(jobs)]
+    print('+ ' + ' '.join(command), flush=True)
+    completed: subprocess.CompletedProcess[str] = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE,
+                                                                 text=True, check=False)
+    sys.stdout.write(completed.stdout)
+    if completed.returncode != 0:
+        raise RuntimeError(f'{OWN_RUNTIME_TOOL.name} build failed with exit code {completed.returncode}')
+    settings: dict[str, str] = printed_settings(completed.stdout.splitlines())
+    missing: list[str] = [name for name in OWN_RUNTIME_SETTINGS if not settings.get(name, '')]
+    if missing:
+        raise RuntimeError(f'{OWN_RUNTIME_TOOL.name} build printed no ' + ', '.join(missing))
+    os.environ.update(settings)
+
+
+def toolchain_options(toolkit: ToolkitSource) -> list[str]:
+    """The frontend's toolchain file and, on Windows, the own runtime it links (as the SDK was built)."""
+    options: list[str] = ['-DCMAKE_TOOLCHAIN_FILE=' + toolkit.toolchain_file.as_posix()]
+    if host_configuration().host != 'windows':
+        return options
+    options.append('-DGUI_FORMS_MSVC_RUNTIME=OWN')
+    name: str
+    for name in OWN_RUNTIME_SETTINGS:
+        options.append(f'-D{name}=' + Path(os.environ[name]).as_posix())
+    return options
 
 
 def build_toolkit(jobs: int, test_jobs: int) -> None:
@@ -227,7 +317,7 @@ def configure_frontend(toolkit: ToolkitSource, frontend: Path, sdk: Path, build:
     ci_build: ModuleType = provider_build_module(toolkit)
     configure: list[str] = [
         'cmake', '-S', str(ROOT / 'frontend'), '-B', str(frontend), '-G', 'Ninja',
-        '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TOOLCHAIN_FILE=' + str(toolkit.toolchain_file),
+        '-DCMAKE_BUILD_TYPE=Release', *toolchain_options(toolkit),
         '-DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON', '-DCMAKE_PREFIX_PATH=' + str(sdk),
         '-DGUIForms_DIR=' + str(sdk / 'lib/cmake/GUIForms'),
         '-DFILE_MANAGER_GUI_FORMS_MANIFEST=' + str(manifest),
@@ -242,7 +332,7 @@ def build_sanitized_frontend(toolkit: ToolkitSource, host: str, build: Path, sdk
 
     Only File Manager code is instrumented: the Release SDK is linked
     unchanged, as provider CI links its prebuilt Skia. Every report stops
-    its test. The Windows MinGW runtime has no LeakSanitizer.
+    its test. Windows has no LeakSanitizer.
     """
     ci_build: ModuleType = provider_build_module(toolkit)
     # Provider sanitizer leak baseline (macOS framework allocations; see its building docs).
@@ -251,7 +341,7 @@ def build_sanitized_frontend(toolkit: ToolkitSource, host: str, build: Path, sdk
     environment: dict[str, str]
     options, environment = ci_build.sanitizer_options(host, leak_suppressions, 'lines')
     os.environ.update(environment)
-    # The MinGW sanitizer runtime is a DLL; this tree is tested, never packaged.
+    # The Windows sanitizer runtime is a DLL; this tree is tested, never packaged.
     options.append('-DFILE_MANAGER_CHECK_RUNTIME_IMPORTS=OFF')
     if host == 'windows':
         # Sanitized, the deprecated Web.Forms generator's make_native_form()
@@ -259,7 +349,8 @@ def build_sanitized_frontend(toolkit: ToolkitSource, host: str, build: Path, sdk
         # thread (gui_forms tools/stack_frames.py). Reserve the 8 MB Linux and
         # macOS give main, in this tree only, until the generator is replaced;
         # packaged programs keep the default (notes:planning/GUI_FORMS_0_2_CONSUMPTION_2026-10-26.md).
-        options.append('-DCMAKE_EXE_LINKER_FLAGS=' + ci_build.SANITIZER_LINK_FLAGS + ' -Wl,--stack,8388608')
+        # lld-link's spelling: the target is x86_64-pc-windows-msvc.
+        options.append('-DCMAKE_EXE_LINKER_FLAGS=' + ci_build.SANITIZER_LINK_FLAGS + ' -Wl,/STACK:8388608')
     frontend: Path = build / 'frontend-sanitize'
     configure_frontend(toolkit, frontend, sdk, build, manifest, options)
     run('cmake', '--build', frontend, '--parallel', jobs)
@@ -341,7 +432,8 @@ def main() -> None:
     os.environ.setdefault('CC', 'clang')
     os.environ.setdefault('CXX', 'clang++')
     os.environ.setdefault('OBJCXX', 'clang++')
-    select_macos_runtime(host, toolkit)
+    select_runtime(host, toolkit)
+    select_own_runtime(configuration, jobs)
     manifest: Path = build / 'gui-forms-consumption.json'
     if sanitize:
         if not (sdk / 'lib/cmake/GUIForms').is_dir() or not manifest.is_file():

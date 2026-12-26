@@ -7,18 +7,28 @@ from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
 import tarfile
+import sys
 from typing import BinaryIO
 from native_build_support import sha256
 
 ROOT: Path = Path(__file__).resolve().parents[1]
+# The pinned harness (harness.lock), checked out inside this workspace root by
+# template_harness/harness/lock.py or CI's harness-checkout step. It names the
+# runtime layouts; this checkout keeps no copy of them.
+HARNESS_TOOLS: Path = ROOT / 'template_harness/harness'
+if str(HARNESS_TOOLS) not in sys.path:
+    sys.path.insert(0, str(HARNESS_TOOLS))
+import build_environment  # noqa: E402
+import runtime_recipe  # noqa: E402
 CACHE_MANIFEST_SCHEMA: int = 2
 # The provider moved to malkuth-software; GitHub redirects the former name, and
 # provider manifests written before the move (and its cache_manifest.py) still
 # record it. Both names identify the one repository the lock pins.
 PROVIDER_REPOSITORIES: tuple[str, ...] = ('malkuth-software/gui_forms', 'falseywinchnet/gui_forms')
-# The macOS archive also carries the LLVM 22.1.8 runtime built for macOS 14,
-# which cmake/llvm22.cmake links through GUI_FORMS_LLVM_RUNTIME.
-MACOS_RUNTIME_LAYOUT: str = '.build/toolchain/llvm-22.1.8-macos14'
+# The macOS archive also carries the harness's LLVM runtime built for macOS 14
+# (.build/toolchain/llvm-<release>-macos14), which the toolchain files link
+# through GUI_FORMS_LLVM_RUNTIME and FILE_MANAGER_LLVM_RUNTIME.
+MACOS_RUNTIME_LAYOUT: str = build_environment.RUNTIME_DIRECTORY + '/' + runtime_recipe.MACOS_DIRECTORY
 PLATFORMS: tuple[str, ...] = ('macos-arm64', 'linux-x64', 'linux-arm64', 'windows-x64')
 # The pinned backend publishes no bundle for these yet; their builds are
 # frontend-only (build_native.py --skip-components) and fetch no backend.

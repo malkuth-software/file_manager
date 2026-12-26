@@ -12,7 +12,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from build_native import TOOLCHAIN_FILE, HostConfiguration, host_configuration
+from build_native import OWN_RUNTIME_SETTINGS, WINDOWS_TOOLCHAIN_FILE, HostConfiguration, host_configuration
 from native_build_support import ROOT, git_output, run, sdk_fingerprint, sha256
 
 
@@ -40,11 +40,12 @@ def cache_options(build: Path) -> dict[str, str]:
     return options
 
 
-def verify_consumers(bundle: Path, scratch: Path, toolchain: Path) -> None:
+def verify_consumers(bundle: Path, scratch: Path, toolchain: list[str]) -> None:
     """Configure and link copied, independent consumers against the relocated bundle.
 
-    They use the bundle's own toolchain file (and, on macOS, its runtime
-    prefix), as a downstream consumer of the archive must.
+    They use the bundle's own toolchain file (and, on macOS and Linux, its
+    runtime prefix; on Windows, the own runtime settings), as a downstream
+    consumer of the archive must.
     """
     # Use copied, independent projects: no add_subdirectory into provider source.
     picker_source: Path = scratch / 'picker-consumer'
@@ -52,14 +53,15 @@ def verify_consumers(bundle: Path, scratch: Path, toolchain: Path) -> None:
     prefix: str = str(bundle / 'gui-forms-sdk') + ';' + str(bundle / 'picker-sdk')
     run('cmake', '-S', picker_source, '-B', scratch / 'picker-build', '-G', 'Ninja',
         '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON',
-        '-DCMAKE_TOOLCHAIN_FILE=' + str(toolchain), '-DCMAKE_PREFIX_PATH=' + prefix)
+        *toolchain, '-DCMAKE_PREFIX_PATH=' + prefix)
     run('cmake', '--build', scratch / 'picker-build', '--parallel', 2)
-    # Native Application verification links the host library but does not launch UI.
+    # Native Application verification: GUI.Forms' installed reference
+    # examples (the consumer its ci_build.py builds against an installed SDK)
+    # link the host library; nothing is launched.
     application_source: Path = scratch / 'application-consumer'
-    shutil.copytree(ROOT / 'gui_forms/examples/paint_contract', application_source)
+    shutil.copytree(ROOT / 'gui_forms/examples/reference', application_source)
     run('cmake', '-S', application_source, '-B', scratch / 'application-build', '-G', 'Ninja',
-        '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON',
-        '-DGUI_FORMS_EXAMPLE_NATIVE=ON', '-DCMAKE_TOOLCHAIN_FILE=' + str(toolchain),
+        '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON', *toolchain,
         '-DCMAKE_PREFIX_PATH=' + prefix)
     run('cmake', '--build', scratch / 'application-build', '--parallel', 2)
 
@@ -84,14 +86,33 @@ def export(build: Path, platform: str, revision: str) -> Path:
         licenses: Path = picker / 'share/licenses/FileManagerDocumentPicker'
         licenses.mkdir(parents=True)
         shutil.copy2(ROOT / 'LICENSE', licenses / 'LICENSE')
-        # Consumers must compile with the SDK's compiler and toolchain file.
-        toolchain: Path = bundle / 'cmake/llvm22.cmake'
-        toolchain.parent.mkdir()
-        shutil.copy2(TOOLCHAIN_FILE, toolchain)
+        # Consumers must compile with the SDK's compiler and toolchain file:
+        # on macOS and Linux the one the SDK installs beside its package
+        # configuration; on Windows GUI.Forms' llvm-windows-msvc.cmake (and
+        # the -own file it includes), copied into the archive.
+        toolchain: list[str]
+        toolchain_text: str
+        if platform.startswith('windows'):
+            toolchain_directory: Path = bundle / 'cmake'
+            toolchain_directory.mkdir()
+            name: str
+            for name in (WINDOWS_TOOLCHAIN_FILE.name, 'llvm-windows-msvc-own.cmake'):
+                shutil.copy2(WINDOWS_TOOLCHAIN_FILE.parent / name, toolchain_directory / name)
+            toolchain = ['-DCMAKE_TOOLCHAIN_FILE=' + (toolchain_directory / WINDOWS_TOOLCHAIN_FILE.name).as_posix(),
+                         '-DGUI_FORMS_MSVC_RUNTIME=OWN']
+            toolchain.extend(f'-D{name}=' + Path(os.environ[name]).as_posix() for name in OWN_RUNTIME_SETTINGS)
+            toolchain_text = ('LLVM 23.1.7; configure consumers with cmake/llvm-windows-msvc.cmake from this '
+                              'archive, GUI_FORMS_MSVC_RUNTIME=OWN and the settings gui_forms/tools/own_runtime.py '
+                              'build prints')
+        else:
+            toolchain = ['-DCMAKE_TOOLCHAIN_FILE=' + (gui / 'lib/cmake/GUIForms/llvm.cmake').as_posix()]
+            toolchain_text = ('LLVM 23.1.7; configure consumers with gui-forms-sdk/lib/cmake/GUIForms/llvm.cmake '
+                              'and set GUI_FORMS_LLVM_RUNTIME to llvm-runtime/')
         previous_runtime: str | None = os.environ.get('GUI_FORMS_LLVM_RUNTIME')
-        if platform == 'macos-arm64':
-            # The SDK's dylibs load @rpath/libc++.1.dylib; ship the matched
-            # LLVM 22.1.8 macOS 14 runtime the toolchain file links.
+        if not platform.startswith('windows'):
+            # The SDK links this runtime (on macOS its dylibs load
+            # @rpath/libc++.1.dylib; on Linux the static archives); ship the
+            # matched runtime the toolchain file links.
             runtime: Path = bundle / 'llvm-runtime'
             shutil.copytree(os.environ['GUI_FORMS_LLVM_RUNTIME'], runtime, symlinks=True)
             os.environ['GUI_FORMS_LLVM_RUNTIME'] = str(runtime)
@@ -107,8 +128,7 @@ def export(build: Path, platform: str, revision: str) -> Path:
             'build_options': cache_options(build),
             'gui_forms_sha256': sdk_fingerprint(gui),
             'picker_sha256': sdk_fingerprint(picker),
-            'toolchain': 'LLVM 22.1.8; configure consumers with cmake/llvm22.cmake from this archive' +
-                         ('; set GUI_FORMS_LLVM_RUNTIME to llvm-runtime/' if platform == 'macos-arm64' else ''),
+            'toolchain': toolchain_text,
             'validation': 'relocated independent Application and picker configure/link passed',
             'prepared_text_availability': 'not asserted by this packaging receipt'}
         (bundle / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')

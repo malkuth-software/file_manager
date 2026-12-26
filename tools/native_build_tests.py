@@ -190,7 +190,7 @@ class LockstepRecordTests(unittest.TestCase):
             'toolchain_identity': 'fixture',
             'compiler': str(self.compiler), 'prefix': str(self.prefix),
             'package_dir': str(self.prefix / 'lib/cmake/GUIForms'), 'source': str(self.source),
-            'toolchain_file': str(self.source / 'cmake/llvm22.cmake'),
+            'toolchain_file': str(self.source / 'cmake/llvm-windows-msvc.cmake'),
             'font_dir': str(self.prefix / 'share/GUIForms/fonts'), 'llvm_runtime': '',
             'ccache_dir': str(root / 'ccache'), 'ccache_basedir': str(root), 'lang': 'en_US.UTF-8',
             'harness': 'f' * 40}
@@ -237,6 +237,99 @@ class LockstepRecordTests(unittest.TestCase):
                     self.read()
                 self.assertEqual(self.lang, '')
             self.record[field] = original
+
+
+class RuntimeSelectionTests(unittest.TestCase):
+    """The runtime both toolchain files link, and the own runtime a Windows configure needs.
+
+    The class of fault: GUI.Forms' toolchain file and the harness's read
+    different variables (GUI_FORMS_LLVM_RUNTIME, FILE_MANAGER_LLVM_RUNTIME), so
+    a selection that sets one of them, or skips a source, links the toolkit and
+    the frontend against different runtimes; and a Windows configure that
+    drops one of the three own runtime settings links another C runtime.
+    """
+    CLEARED: dict[str, str] = {'GUI_FORMS_LLVM_RUNTIME': '', 'FILE_MANAGER_LLVM_RUNTIME': ''}
+
+    def toolkit(self, llvm_runtime: str) -> build_native.ToolkitSource:
+        result: build_native.ToolkitSource = build_native.ToolkitSource(
+            source=Path('gui_forms'), toolchain_file=build_native.TOOLCHAIN_FILE, font_dir=Path('fonts'),
+            revision='0' * 40, sdk=None, llvm_runtime=llvm_runtime, description='fixture')
+        return result
+
+    def select(self, host: str, record: str, environment: dict[str, str]) -> tuple[str, str, list[str]]:
+        """Both variables after select_runtime, and the verifier it ran."""
+        calls: list[str] = []
+        with patch.dict(build_native.os.environ, {**self.CLEARED, **environment}):
+            for name, value in {**self.CLEARED, **environment}.items():
+                if not value:
+                    build_native.os.environ.pop(name)
+            with patch.object(build_native, 'run', side_effect=lambda *arguments: calls.append(str(arguments[1]))):
+                build_native.select_runtime(host, self.toolkit(record))
+            gui_forms: str = build_native.os.environ.get('GUI_FORMS_LLVM_RUNTIME', '')
+            file_manager: str = build_native.os.environ.get('FILE_MANAGER_LLVM_RUNTIME', '')
+        return gui_forms, file_manager, calls
+
+    def test_one_prefix_in_precedence_order(self) -> None:
+        cases: list[tuple[str, dict[str, str], str]] = [
+            ('/record', {'GUI_FORMS_LLVM_RUNTIME': '/gui', 'FILE_MANAGER_LLVM_RUNTIME': '/fm'}, '/record'),
+            ('', {'GUI_FORMS_LLVM_RUNTIME': '/gui', 'FILE_MANAGER_LLVM_RUNTIME': '/fm'}, '/gui'),
+            ('', {'FILE_MANAGER_LLVM_RUNTIME': '/fm'}, '/fm')]
+        host: str
+        for host in ('macos', 'linux'):
+            verifier: str = 'macos_runtime_manifest.py' if host == 'macos' else 'linux_runtime_manifest.py'
+            record: str
+            environment: dict[str, str]
+            expected: str
+            for record, environment, expected in cases:
+                with self.subTest(host=host, expected=expected):
+                    gui_forms, file_manager, calls = self.select(host, record, environment)
+                    self.assertEqual((gui_forms, file_manager), (expected, expected))
+                    self.assertEqual([Path(call).name for call in calls], [verifier])
+            with self.subTest(host=host, expected='default'):
+                default: str = str(build_native.default_runtime(host))
+                gui_forms, file_manager, calls = self.select(host, '', {})
+                self.assertEqual((gui_forms, file_manager), (default, default))
+                self.assertIn('llvm-23.1.7-', Path(default).name)
+        # The negative control: Windows links the own runtime and names no prefix.
+        gui_forms, file_manager, calls = self.select('windows', '/record', {})
+        self.assertEqual((gui_forms, file_manager, calls), ('', '', []))
+
+    def test_windows_configure_carries_every_own_runtime_setting(self) -> None:
+        noisy: list[str] = ['own runtime: built (STXlib 0000000, LLVM 23.1.7, x64)', 'OTHER=1',
+                            'GUI_FORMS_OWN_RUNTIME_SOURCE=C:/s', 'GUI_FORMS_OWN_RUNTIME_PREFIX=C:/p',
+                            'GUI_FORMS_LIBCXX_PREFIX=C:/c']
+        settings: dict[str, str] = build_native.printed_settings(noisy)
+        self.assertEqual(sorted(settings), sorted(build_native.OWN_RUNTIME_SETTINGS))
+        windows: build_native.HostConfiguration = build_native.HostConfiguration(host='windows', architecture='x64')
+        toolkit: build_native.ToolkitSource = self.toolkit('')
+        with patch.object(build_native, 'host_configuration', return_value=windows):
+            with patch.dict(build_native.os.environ, settings):
+                options: list[str] = build_native.toolchain_options(toolkit)
+            self.assertIn('-DGUI_FORMS_MSVC_RUNTIME=OWN', options)
+            name: str
+            for name in build_native.OWN_RUNTIME_SETTINGS:
+                self.assertIn(f'-D{name}=' + settings[name], options)
+            # The negative control: a missing setting stops the configure.
+            partial: dict[str, str] = dict(settings)
+            del partial['GUI_FORMS_LIBCXX_PREFIX']
+            with patch.dict(build_native.os.environ, partial, clear=True):
+                with self.assertRaises(KeyError):
+                    build_native.toolchain_options(toolkit)
+            completed: subprocess.CompletedProcess[str] = subprocess.CompletedProcess(
+                [], 0, stdout='\n'.join(noisy[:-1]) + '\n')
+            with patch.dict(build_native.os.environ, {}, clear=True):
+                with patch.object(build_native.subprocess, 'run', return_value=completed):
+                    with self.assertRaises(RuntimeError):
+                        build_native.select_own_runtime(windows, 1)
+            # Settings the environment names in full are used; nothing is built.
+            with patch.dict(build_native.os.environ, settings, clear=True):
+                with patch.object(build_native.subprocess, 'run') as started:
+                    build_native.select_own_runtime(windows, 1)
+                    started.assert_not_called()
+        mac: build_native.HostConfiguration = build_native.HostConfiguration(host='macos', architecture='arm64')
+        with patch.object(build_native, 'host_configuration', return_value=mac):
+            self.assertEqual(build_native.toolchain_options(toolkit),
+                             ['-DCMAKE_TOOLCHAIN_FILE=' + build_native.TOOLCHAIN_FILE.as_posix()])
 
 
 if __name__ == '__main__':
