@@ -5,8 +5,10 @@ manual diagnostics on 2026-09-29. These are File Manager `0.001-alpha` dogfood
 archives, not a Malkuth production release or installer promotion.
 
 The GitHub Actions workflow `native-builds.yml` runs native Windows x64,
-macOS arm64 and Ubuntu 24.04 x64 jobs. Each builds GUI.Forms from this checkout,
-runs its CTests, installs an isolated SDK, builds and tests the frontend, verifies
+macOS arm64 and Ubuntu 24.04 x64 jobs. Each builds GUI.Forms from this checkout
+with its `ci_build.py --install-only` (GUI.Forms' own tests run in
+gui_forms_tests' CI), installs an isolated SDK and builds GUI.Forms' reference
+examples against it, builds and tests the frontend, verifies
 the pinned backend bundle, then packages and checks a generated-empty-
 root startup. The jobs publish archives only after those steps pass. Failed job
 test/configure logs are separate artifacts. A successful process-liveness check
@@ -29,14 +31,18 @@ This workflow uploads Actions artifacts and does not create a public release.
 ## Local reproduction
 
 **Since 2026-10-26 the build copies the GUI.Forms method exactly** (its
-`docs/building/fast-builds.md` and `reusing-ci-caches.md`): one LLVM 22.1.8
-toolchain per platform, one layout, one `ccache` configuration, and the
-provider's own `gui_forms/tools/ci_build.py` for the toolkit. The workspace is
-this repository's root: `gui_forms/` sits beside `.build/native-<platform>/`
-exactly as in provider CI, so a restored provider cache hits here. The
-frontend is configured with the same `gui_forms/cmake/llvm22.cmake`, and its
-CMake rejects any compiler other than Clang 22.1.x: SDK C++ objects are not
-ABI compatible across compilers.
+`docs/building/fast-builds.md` and `reusing-ci-caches.md`): the LLVM 23.1.7
+toolchain the pinned harness provides per platform, one layout, one `ccache`
+configuration, and the provider's own `gui_forms/tools/ci_build.py` for the
+toolkit. The workspace is this repository's root: `gui_forms/` sits beside
+`.build/native-<platform>/` exactly as in provider CI, so a restored provider
+cache hits here. The frontend is configured as the harness's example app is:
+on macOS and Linux with the harness's `template_harness/harness/cmake/llvm.cmake`
+and the LLVM runtime in `FILE_MANAGER_LLVM_RUNTIME`; on Windows with GUI.Forms'
+`gui_forms/cmake/llvm-windows-msvc.cmake`, `GUI_FORMS_MSVC_RUNTIME=OWN` and
+the own runtime's three settings, because a program links the SDK only when
+it is built as the SDK was. Its CMake rejects any compiler other than Clang
+23.1.x: SDK C++ objects are not ABI compatible across compilers.
 
 **The harness (2026-10-27).** File Manager is a template_harness instance
 (`projects/file_manager.toml` there; template_harness `docs/adopting.md`). The
@@ -54,8 +60,9 @@ Once the `gui_forms` submodule carries its own `harness.lock` (GUI.Forms #408
 and later), its tools run from this same checkout, so File Manager's lock
 must name the submodule's harness commit or a later one; CI's
 harness-checkout step fails otherwise. The two are made equal again at each
-submodule move. GUI.Forms' own `ci_build.py`, `package_programs.py` and sanitizer
-suppressions are still used from `gui_forms/tools/`.
+submodule move. GUI.Forms' own `ci_build.py`, `own_runtime.py`,
+`package_notices.py` (the Windows import rules) and sanitizer suppressions are
+still used from `gui_forms/tools/`.
 
 **Local lockstep builds (owner direction, 2026-10-27).** On the shared
 development machine every product builds against one local GUI.Forms commit,
@@ -79,9 +86,9 @@ pinned. CI keeps building the pinned submodule.
 
 | Platform | Compiler | Notes |
 |---|---|---|
-| Windows x64 | the provider's published MSYS2 CLANG64 tree (`template_harness/harness/windows_toolchain.json`) | extract it at its producer root, `D:\a\_temp\msys64`; system header paths enter the hash |
-| macOS arm64 | Homebrew `llvm@22` and the LLVM 22.1.8 macOS 14 runtime | the runtime arrives in the provider cache archive at `.build/toolchain/llvm-22.1.8-macos14` (`GUI_FORMS_LLVM_RUNTIME`) |
-| Linux x64 | apt.llvm.org `clang-22` (`template_harness/harness/install_linux_ci_packages.sh native`) | headless tests use `xvfb-run` |
+| Windows x64 | LLVM 23.1.7, CMake, Ninja and ccache from their own release archives (`template_harness/harness/windows_toolchain.json`), for `x86_64-pc-windows-msvc` on STXlib's own runtime | restored under the workspace at `.toolchain/` (`harness/restore_local.py toolchain`); `tools/build_native.py` builds the own runtime with `gui_forms/tools/own_runtime.py build` into `.ci/own-runtime` (reused by its stamp) |
+| macOS arm64 | the harness's pinned LLVM 23.1.7 (`harness/pinned_toolchain.py`), the patched `ld64.lld` (`harness/toolchain.lock`) and the macOS 14 runtime | the runtime arrives in the provider cache archive at `.build/toolchain/llvm-23.1.7-macos14` (`GUI_FORMS_LLVM_RUNTIME`, `FILE_MANAGER_LLVM_RUNTIME`); `harness/build_macos_runtimes.py` builds it otherwise |
+| Linux x64 | the harness's pinned LLVM 23.1.7 release archive (`harness/linux_llvm.py`) and the static Linux runtime | the runtime at `.build/toolchain/llvm-23.1.7-linux-<arch>-<libc>` (`harness/build_linux_runtimes.py`); headless tests use `xvfb-run` |
 
 A cache hit needs the producer's exact compiler binary, SDK and options;
 `fetch_build_inputs.py` says after restoring whether the `clang` on `PATH` is
@@ -90,7 +97,7 @@ force hits. Before reusing an existing `.build/native-<platform>` tree built
 by another compiler, move it aside: CMake caches compiler selection.
 
 ```powershell
-. ./tools/Enter-WindowsToolchain.ps1     # pinned CLANG64 tree and ccache settings
+. ./tools/Enter-WindowsToolchain.ps1     # the harness's pinned tools and CI's build environment
 ./tools/Build-Windows.ps1 -Jobs 6        # fetch pinned inputs, then build_native.py
 ```
 
@@ -161,15 +168,15 @@ cmake --install .build/native-windows-x64/frontend --component DocumentPicker
 ## Package boundaries
 
 - macOS: complete `.app`, private dylib closure (GUI.Forms Application and
-  Threading, and the LLVM 22.1.8 libc++/libc++abi/libunwind built for macOS 14)
+  Threading, and the LLVM 23.1.7 libc++/libc++abi/libunwind built for macOS 14)
   rewritten to bundle paths, fonts and notices, ad-hoc signature verified with
   `codesign`. No Developer ID or notarization claim. The arm64 build does not
   promise Intel compatibility.
-- Windows: executable linked `-static` (LLVM runtimes, winpthreads and the
-  MinGW-w64 CRT embedded, as in GUI.Forms' own programs), the two GUI.Forms
+- Windows: executable linking libc++ and STXlib's runtime statically (the
+  own runtime toolchain, as in GUI.Forms' own programs), the two GUI.Forms
   DLLs, fonts and notices. The build and the package both reject any import
-  other than a Windows system DLL or a packaged DLL (GUI.Forms'
-  `package_programs.py` rules). Unsigned portable folder; no installer or
+  other than a Windows system DLL or a packaged DLL, and any C or C++ runtime
+  DLL (GUI.Forms' `package_notices.py` rules). Unsigned portable folder; no installer or
   system registration.
 - Linux: executable, GUI.Forms `.so`, fonts and notices. Ubuntu 24.04/glibc
   baseline with system X11/ATK dependencies, checked by `ldd`; `xdg-utils` supplies
@@ -282,8 +289,9 @@ pristine checkout, Git for Windows reported zero changed paths, MSYS Git
 reported 3,038, and MSYS Git with the matching policy reported zero. An
 ignore-EOL comparison found no content differences. With actual tooling edits,
 both implementations under the matching policy reported those same dirty
-paths. The workflow now records the checkout-local policy before the MSYS
-build. Build/package source-state JSON records the Git implementation, relevant
+paths. The build now runs on Git for Windows alone (Git Bash and the
+harness's pinned tools; no MSYS2), so one Git implementation reads the
+checkout. Build/package source-state JSON records the Git implementation, relevant
 core policy, status and diff statistics; receipts retain a bounded status
 summary. It does not suppress real modifications or query authentication
 configuration. This follow-up does not change the published archive bytes.

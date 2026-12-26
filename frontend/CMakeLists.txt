@@ -37,24 +37,22 @@ endif()
 file(READ "${FILE_MANAGER_GUI_FORMS_MANIFEST}" FILE_MANAGER_MANIFEST_JSON)
 string(JSON FILE_MANAGER_MANIFEST_ID GET "${FILE_MANAGER_MANIFEST_JSON}" identity id)
 
-find_package(GUIForms 0.2 REQUIRED CONFIG)
+find_package(GUIForms 1.0 REQUIRED CONFIG)
 if(NOT TARGET GUIForms::Application)
     message(FATAL_ERROR "Named GUI.Forms package has no GUIForms::Application target")
 endif()
 if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR
-   NOT CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 22.1 OR
-   CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 22.2)
+   NOT CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 23.1 OR
+   CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 23.2)
     # The SDK's C++ objects are not ABI compatible across compilers; configure
-    # with the provider's cmake/llvm22.cmake (tools/build_native.py does).
-    message(FATAL_ERROR "File Manager builds with the GUI.Forms LLVM 22.1.x toolchain, not "
+    # with the pinned harness's toolchain (tools/build_native.py does).
+    message(FATAL_ERROR "File Manager builds with the harness's LLVM 23.1.x toolchain, not "
                         "${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}")
 endif()
-if(WIN32 AND NOT MSVC)
-    # As GUI.Forms' own programs: every executable embeds the LLVM runtimes,
-    # winpthreads and the MinGW-w64 CRT, so a package imports system DLLs and
-    # GUI.Forms' DLLs only (StageWindowsRuntime.cmake rejects anything else).
-    add_link_options(-static)
-endif()
+# On Windows the toolchain file (GUI.Forms' llvm-windows-msvc.cmake with
+# GUI_FORMS_MSVC_RUNTIME=OWN) links libc++ and STXlib's runtime statically, as
+# in GUI.Forms' own programs, so a package imports system DLLs and GUI.Forms'
+# DLLs only (StageWindowsRuntime.cmake rejects anything else).
 # The SDK's shared libraries a packaged program loads: Application, and
 # Threading, which Application links (GUI.Forms 0.2 made it shared).
 set(FILE_MANAGER_GUI_FORMS_RUNTIME_TARGETS GUIForms::Application)

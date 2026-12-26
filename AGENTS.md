@@ -303,8 +303,10 @@ and old host instructions remain historical, not current path definitions.
 
 Since 2026-10-26 native builds copy the GUI.Forms build method exactly:
 `tools/build_native.py` runs the pinned provider's `tools/ci_build.py`, and
-the frontend uses its `cmake/llvm22.cmake` (Clang 22.1.x only). On Shadow the
-toolchain is the provider's published CLANG64 tree at `D:\a\_temp\msys64`
-(`tools/Enter-WindowsToolchain.ps1`); the Plan Paint toolchain named above is
-absent. See `notes:planning/GUI_FORMS_0_2_CONSUMPTION_2026-10-26.md` and
+the frontend is configured as the harness's example app is (Clang 23.1.x
+only): the harness's `harness/cmake/llvm.cmake` on macOS and Linux, GUI.Forms'
+`cmake/llvm-windows-msvc.cmake` on STXlib's own runtime on Windows. On Shadow
+the toolchain is the harness's pinned Windows tools, restored under the
+workspace (`tools/Enter-WindowsToolchain.ps1`); the Plan Paint toolchain named
+above is absent. See `notes:planning/GUI_FORMS_0_2_CONSUMPTION_2026-10-26.md` and
 `tools/NATIVE_BUILDS.md`.
