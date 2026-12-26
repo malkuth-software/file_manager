@@ -5,8 +5,10 @@ manual diagnostics on 2026-09-29. These are File Manager `0.001-alpha` dogfood
 archives, not a Malkuth production release or installer promotion.
 
 The GitHub Actions workflow `native-builds.yml` runs native Windows x64,
-macOS arm64 and Ubuntu 24.04 x64 jobs. Each builds GUI.Forms from this checkout,
-runs its CTests, installs an isolated SDK, builds and tests the frontend, verifies
+macOS arm64 and Ubuntu 24.04 x64 jobs. Each builds GUI.Forms from this checkout
+with its `ci_build.py --install-only` (GUI.Forms' own tests run in
+gui_forms_tests' CI), installs an isolated SDK and builds GUI.Forms' reference
+examples against it, builds and tests the frontend, verifies
 the pinned backend bundle, then packages and checks a generated-empty-
 root startup. The jobs publish archives only after those steps pass. Failed job
 test/configure logs are separate artifacts. A successful process-liveness check

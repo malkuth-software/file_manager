@@ -123,7 +123,7 @@ def host_configuration() -> HostConfiguration:
 def submodule_source(supplied_sdk: Path | None) -> ToolkitSource:
     """The pinned gui_forms/ submodule, and an SDK built from it unless one is supplied."""
     revision: str = git_output('-C', str(ROOT / 'gui_forms'), 'rev-parse', 'HEAD')
-    description: str = 'provider ci_build.py: native build, CTest and installed reference examples passed'
+    description: str = 'provider ci_build.py --install-only: native build, install and installed reference examples passed'
     sdk: Path | None = None
     if supplied_sdk is not None:
         sdk = supplied_sdk.resolve()
@@ -289,12 +289,22 @@ def toolchain_options(toolkit: ToolkitSource) -> list[str]:
     return options
 
 
-def build_toolkit(jobs: int, test_jobs: int) -> None:
-    """Build, test and install into .build/native-<platform>/gui-forms-sdk exactly as provider CI does."""
+def build_toolkit(jobs: int) -> None:
+    """Build, install and check the SDK in .build/native-<platform>/gui-forms-sdk as the harness's GUI.Forms
+    smoke build does (projects/gui_forms.toml [bootstrap]).
+
+    --install-only: a consumer's build at a tested pin; GUI.Forms' tests
+    live in gui_forms_tests and run in its own CI, and the installed
+    reference examples are still built against the SDK. --defer-gates
+    leaves GUI.Forms' source gates to its own CI. The stx package is built
+    where GUI.Forms' CI keeps it (GUI_FORMS_STX_PACKAGE_DIR), so its include
+    directories, and with them the cached objects, match the provider's.
+    """
     environment: dict[str, str] = dict(os.environ)
     environment['HARNESS_PROJECT'] = str(GUI_FORMS_PROJECT)
     environment['HARNESS_WORKSPACE'] = str(ROOT)
-    run(sys.executable, PROVIDER_TOOLS / 'ci_build.py', '--jobs', jobs, '--test-jobs', test_jobs,
+    environment.setdefault('GUI_FORMS_STX_PACKAGE_DIR', (ROOT / '.ci/stx-package').as_posix())
+    run(sys.executable, PROVIDER_TOOLS / 'ci_build.py', '--jobs', jobs, '--install-only', '--defer-gates',
         environment=environment)
 
 
@@ -452,7 +462,7 @@ def main() -> None:
         install_bundle(bundle, build / 'components', target,
                        str(backend['revision']), str(hashes[target]))
     if toolkit.sdk is None:
-        build_toolkit(jobs, test_jobs)
+        build_toolkit(jobs)
     revision: str = git_output('rev-parse', 'HEAD')
     toolkit_revision: str = toolkit.revision
     manifest_record: dict[str, object] = {
@@ -475,9 +485,10 @@ def main() -> None:
         # Installed header mtimes alone cannot protect a changed public C++ layout.
         run('cmake', '--build', frontend, '--target', 'clean')
     if smoke:
-        # At this GUI.Forms pin ci_build.py has already built and tested the
-        # whole toolkit (or the lockstep prefix was tested where it was
-        # built); the frontend contributes one test.
+        # ci_build.py has already built and installed the whole toolkit and
+        # built its reference examples against the SDK (or the lockstep
+        # prefix was checked where it was built); the frontend contributes
+        # one test.
         run('cmake', '--build', frontend, '--target', SMOKE_TEST, '--parallel', jobs)
         os.environ['GUI_FORMS_FONT_DIR'] = str(toolkit.font_dir)
         run('ctest', '--test-dir', frontend, '--output-on-failure', '--timeout', '120',
