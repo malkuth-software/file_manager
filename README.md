@@ -1,5 +1,7 @@
 # File Manager
 
+file_manager is deprecated and not built with the current GUI.Forms; porting it to GUI.Forms 1.0 is later work, in this repo.
+
 The pre-architecture workspace for a fast, local-first, cross-platform file
 manager: visually descended from classic Windows Explorer, NeXTSTEP, and
 Watercolor, with a local CLI surface and future capability-scoped plugin AI.

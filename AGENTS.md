@@ -1,5 +1,7 @@
 # File Manager operating instructions
 
+file_manager is deprecated and not built with the current GUI.Forms; porting it to GUI.Forms 1.0 is later work, in this repo.
+
 This repository has accepted several program-spine decisions but remains
 pre-architecture in unresolved areas. Do not silently turn research candidates
 into architecture decisions, and do not reopen an accepted ADR through older
@@ -74,10 +76,6 @@ reviewing it. Record the exact reviewed scope and remaining violations.
   2026-10-27. They are archived in the private `malkuth-software/projects`
   repository at `archive/file_manager-legacy/<folder>/` for the owner's
   investigation.
-- `web_forms/` is the planning-stage Web.Forms authoring/compiler project. It
-  may define a bounded browser-valid HTML/CSS source profile and generated C++
-  contract over public GUI.Forms; it may not introduce JavaScript, a runtime
-  browser/DOM/CSS engine, or implementation before its local gates pass.
 - Kolmogrov similarity is a gated core engine candidate channel. It is distinct
   from AI interpretation and personal semantic memory, which belong in
   Orchestrator-managed hives beyond the engine's critical boundary.

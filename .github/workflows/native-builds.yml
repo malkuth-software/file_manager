@@ -6,10 +6,9 @@ name: File Manager development builds
 # hits here (gui_forms docs/building/reusing-ci-caches.md, "Copying the
 # method"). A hit is never test acceptance: every toolkit and frontend test
 # still runs.
+# Manual only: file_manager is deprecated and not built with the current
+# GUI.Forms, so no push or pull request runs it.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
     inputs:
       mac_cpu_profile:

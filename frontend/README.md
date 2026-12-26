@@ -22,8 +22,7 @@ Product startup uses the live Orchestrator; deterministic Core fixtures remain
 test doubles only. Engine and later providers open through their own negotiated
 contracts. Orchestrator itself has no GUI.
 
-The current application compiles the checked-in browser-valid
-Web.Forms source into a retained public GUI.Forms tree and has no browser or
+The application is a retained public GUI.Forms tree and has no browser or
 Python runtime. It supplies asynchronous navigation, paged installed-Engine
 search through Orchestrator, typed settings/service control, bounded text/PNG
 previews, identity-checked default Open, fixed-argv Terminal Here, streamed
@@ -95,7 +94,7 @@ Ordinary New Folder/Rename/Undo follow the same launch policy with or without
 search services; the protected mutation profile is explicit opt-in.
 Installed service management, settings and platform promotion retain
 their documented gates.
-The authored Web.Forms controls and retained GUI.Forms composition are preserved;
+The retained GUI.Forms composition is preserved;
 Windows currently uses its standard native outer frame. Native visual and
 accessibility parity, removable-drive handling, and daily mutation promotion
 remain outstanding. Detailed evidence and exclusions are in

@@ -61,58 +61,6 @@ set(FILE_MANAGER_GUI_FORMS_RUNTIME_TARGETS GUIForms::Application)
 if(TARGET GUIForms::Threading)
     list(APPEND FILE_MANAGER_GUI_FORMS_RUNTIME_TARGETS GUIForms::Threading)
 endif()
-find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
-
-set(FILE_MANAGER_WEB_FORMS_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../web_forms")
-set(FILE_MANAGER_WEB_FORMS_TOOL "${FILE_MANAGER_WEB_FORMS_ROOT}/tools/webforms.py")
-set(FILE_MANAGER_WEB_FORMS_CAPABILITIES
-    "${FILE_MANAGER_WEB_FORMS_ROOT}/capabilities/gui_forms_observed_002.json")
-set(FILE_MANAGER_UI_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/ui/boards/file_manager")
-set(FILE_MANAGER_UI_HTML "${FILE_MANAGER_UI_ROOT}/file_manager.wf.html")
-set(FILE_MANAGER_UI_CSS "${FILE_MANAGER_UI_ROOT}/file_manager.wf.css")
-file(GLOB FILE_MANAGER_UI_RESOURCES CONFIGURE_DEPENDS
-    "${FILE_MANAGER_UI_ROOT}/assets/house/*.png")
-set(FILE_MANAGER_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/file_manager_sapphire")
-set(FILE_MANAGER_IR "${CMAKE_CURRENT_BINARY_DIR}/generated/file_manager.wfir.json")
-set(FILE_MANAGER_UNIT "file_manager_sapphire")
-
-file(GLOB FILE_MANAGER_WEB_FORMS_COMPILER_SOURCES CONFIGURE_DEPENDS
-    "${FILE_MANAGER_WEB_FORMS_ROOT}/src/web_forms_compiler/*.py")
-
-set(FILE_MANAGER_GENERATED_SOURCES
-    "${FILE_MANAGER_GENERATED_DIR}/${FILE_MANAGER_UNIT}.gui_tree.wf.cpp"
-    "${FILE_MANAGER_GENERATED_DIR}/${FILE_MANAGER_UNIT}.gui_materials.wf.cpp"
-    "${FILE_MANAGER_GENERATED_DIR}/${FILE_MANAGER_UNIT}.gui_layouts.wf.cpp"
-    "${FILE_MANAGER_GENERATED_DIR}/${FILE_MANAGER_UNIT}.gui_typography.wf.cpp"
-    "${FILE_MANAGER_GENERATED_DIR}/${FILE_MANAGER_UNIT}.gui_decorations.wf.cpp")
-set(FILE_MANAGER_GENERATED_HEADERS
-    "${FILE_MANAGER_GENERATED_DIR}/${FILE_MANAGER_UNIT}.gui_tree.wf.hpp"
-    "${FILE_MANAGER_GENERATED_DIR}/${FILE_MANAGER_UNIT}.gui_materials.wf.hpp"
-    "${FILE_MANAGER_GENERATED_DIR}/${FILE_MANAGER_UNIT}.gui_layouts.wf.hpp"
-    "${FILE_MANAGER_GENERATED_DIR}/${FILE_MANAGER_UNIT}.gui_typography.wf.hpp"
-    "${FILE_MANAGER_GENERATED_DIR}/${FILE_MANAGER_UNIT}.gui_decorations.wf.hpp")
-
-add_custom_command(
-    OUTPUT ${FILE_MANAGER_GENERATED_SOURCES} ${FILE_MANAGER_GENERATED_HEADERS}
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${FILE_MANAGER_GENERATED_DIR}"
-    COMMAND ${Python3_EXECUTABLE} "${FILE_MANAGER_WEB_FORMS_TOOL}" build
-            "${FILE_MANAGER_UI_HTML}"
-            --emit-ir "${FILE_MANAGER_IR}"
-            --output-dir "${CMAKE_CURRENT_BINARY_DIR}/generated/descriptor"
-    COMMAND ${Python3_EXECUTABLE} "${FILE_MANAGER_WEB_FORMS_TOOL}"
-            generate-gui-tree "${FILE_MANAGER_IR}"
-            --manifest "${FILE_MANAGER_WEB_FORMS_CAPABILITIES}"
-            --output-dir "${FILE_MANAGER_GENERATED_DIR}"
-            --unit "${FILE_MANAGER_UNIT}"
-    DEPENDS
-        "${FILE_MANAGER_UI_HTML}"
-        "${FILE_MANAGER_UI_CSS}"
-        ${FILE_MANAGER_UI_RESOURCES}
-        "${FILE_MANAGER_WEB_FORMS_TOOL}"
-        "${FILE_MANAGER_WEB_FORMS_CAPABILITIES}"
-        ${FILE_MANAGER_WEB_FORMS_COMPILER_SOURCES}
-    COMMENT "Compiling the File Manager Web.Forms source into retained GUI.Forms C++"
-    VERBATIM)
 
 add_library(file_manager_frontend_model STATIC
     src/checksum.cpp
@@ -173,13 +121,10 @@ add_subdirectory(
 add_library(file_manager_application STATIC
     src/application.cpp
     src/selected_path_text.cpp
-    src/search_preparation.cpp
-    ${FILE_MANAGER_GENERATED_SOURCES}
-    ${FILE_MANAGER_GENERATED_HEADERS})
+    src/search_preparation.cpp)
 target_include_directories(file_manager_application PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
-    ${FILE_MANAGER_GENERATED_DIR})
+    ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(file_manager_application PUBLIC
     FileManager::FrontendModel
     fileman::orchestrator_client
