@@ -37,10 +37,11 @@ class PickerPanel final : public gui_forms::ScaledPanel {
         const bool compact = width < 700.0;
         const double fields = height - (compact ? 125.0 : 83.0);
         for (const gui_forms::Control::Ptr& child : children()) {
-            const std::optional<gui_forms::Rect> slot = design_bounds(*child);
-            if (!slot)
+            const stxlib::Optional<gui_forms::Rect> slot = design_bounds(*child);
+            const gui_forms::Rect* const authored = slot.value();
+            if (authored == nullptr)
                 continue;
-            gui_forms::Rect r = *slot;
+            gui_forms::Rect r = *authored;
             if (r.y == 1 || r.y == 41)
                 r.width = width - 2;
             else if (r.y == 50 && r.x == 156)
@@ -115,7 +116,7 @@ gui_forms::SurfaceMaterial watercolor_title_material() {
                                       GradientStop{1.0, Color::rgba(255, 195, 142, 0)},
                                   }),
     };
-    material.border_edges.bottom = gui_forms::MaterialBorder{Color::rgba(23, 45, 105), 1.0};
+    material.border_edges.bottom = stxlib::Optional<gui_forms::MaterialBorder>::of(gui_forms::MaterialBorder{Color::rgba(23, 45, 105), 1.0});
     return material;
 }
 
@@ -129,7 +130,7 @@ gui_forms::SurfaceMaterial graphite_navigation_material() {
                    GradientStop{0.52, Color::rgba(75, 84, 90)},
                    GradientStop{1.0, Color::rgba(66, 74, 79)},
                })};
-    material.border_edges.bottom = gui_forms::MaterialBorder{Color::rgba(32, 45, 53), 1.0};
+    material.border_edges.bottom = stxlib::Optional<gui_forms::MaterialBorder>::of(gui_forms::MaterialBorder{Color::rgba(32, 45, 53), 1.0});
     return material;
 }
 
@@ -221,42 +222,41 @@ DocumentPickerView::DocumentPickerView(DocumentPickerRequest request)
       cancel_(std::make_shared<gui_forms::Button>(gui_forms::StableId("file-manager.picker.cancel"),
                                                   "Cancel")) {
     (*root_).set_requested_bounds({0, 0, 760, 560});
-    (*root_).set_design_size({760, 560});
-    (*root_).set_border_style(gui_forms::BorderStyle::line);
+    (*root_).design_size = {760, 560};
+    (*root_).border_style = gui_forms::BorderStyle::line;
     (*root_).set_background(gui_forms::Color::rgba(231, 237, 246));
 
     (*title_bar_).set_authored_surface_material(watercolor_title_material());
-    (*title_bar_).set_accessible_name("Open dialog title bar");
-    (*title_).set_text(accept_title(controller_.request().profile) + " a " +
+    (*title_bar_).accessible_name = "Open dialog title bar";
+    (*title_).text = accept_title(controller_.request().profile) + " a " +
                        (controller_.request().profile == DocumentPickerProfile::select_folder
                             ? "folder"
-                            : "file"));
-    (*title_).set_font({gui_forms::FontRole::control, 15.0, 700, false});
-    (*title_).set_foreground(gui_forms::Color::rgba(255, 255, 255));
-    (*title_).set_hit_test_transparent(true);
-    (*subtitle_).set_font({gui_forms::FontRole::control, 10.0, 400, false});
-    (*subtitle_).set_foreground(gui_forms::Color::rgba(225, 237, 255));
-    (*subtitle_).set_hit_test_transparent(true);
+                            : "file");
+    (*title_).font = stxlib::Optional<gui_forms::FontSpec>::of(gui_forms::FontSpec{gui_forms::FontRole::control, 15.0, 700, false});
+    (*title_).fore_color = stxlib::Optional<gui_forms::Color>::of(gui_forms::Color::rgba(255, 255, 255));
+    (*title_).hit_test_transparent = true;
+    (*subtitle_).font = stxlib::Optional<gui_forms::FontSpec>::of(gui_forms::FontSpec{gui_forms::FontRole::control, 10.0, 400, false});
+    (*subtitle_).fore_color = stxlib::Optional<gui_forms::Color>::of(gui_forms::Color::rgba(225, 237, 255));
+    (*subtitle_).hit_test_transparent = true;
     (*navigation_bar_).set_authored_surface_material(graphite_navigation_material());
 
-    (*back_to_root_).set_accessible_name("Go to Home");
-    (*up_).set_accessible_name("Go to parent folder");
-    (*path_).set_accessible_name("Picker current location");
-    (*path_).set_placeholder_text("Location inside the selection root");
-    (*objects_).set_accessible_name("Picker objects");
-    (*objects_).set_view_mode(gui_forms::ObjectViewMode::details);
-    (*objects_).set_selection_mode(multiple_profile(controller_.request().profile)
+    (*back_to_root_).accessible_name = "Go to Home";
+    (*up_).accessible_name = "Go to parent folder";
+    (*path_).accessible_name = "Picker current location";
+    (*path_).placeholder_text = "Location inside the selection root";
+    (*objects_).accessible_name = "Picker objects";
+    (*objects_).view_mode = gui_forms::ObjectViewMode::details;
+    (*objects_).selection_mode = multiple_profile(controller_.request().profile)
                                        ? gui_forms::ObjectSelectionMode::multiple
-                                       : gui_forms::ObjectSelectionMode::single);
-    (*filter_).set_accessible_name("File type filter");
-    (*hidden_).set_checked(controller_.show_hidden());
-    (*hidden_).set_enabled(controller_.request().allow_hidden_toggle);
-    (*filename_).set_accessible_name("File name");
-    (*filename_).set_placeholder_text("File name");
-    (*filename_).set_maximum_length(255);
-    (*filename_).set_visible(save_profile(controller_.request().profile));
-    (*accept_).set_accessible_description(
-        "Acceptance revalidates filesystem identity and Orchestrator session");
+                                       : gui_forms::ObjectSelectionMode::single;
+    (*filter_).accessible_name = "File type filter";
+    (*hidden_).checked = controller_.show_hidden();
+    (*hidden_).enabled = controller_.request().allow_hidden_toggle;
+    (*filename_).accessible_name = "File name";
+    (*filename_).placeholder_text = "File name";
+    (*filename_).maximum_length = 255;
+    (*filename_).visible = save_profile(controller_.request().profile);
+    (*accept_).accessible_description = "Acceptance revalidates filesystem identity and Orchestrator session";
 
     (*root_).add_at(title_bar_, {1, 1, 758, 40});
     (*root_).add_at(title_, {76, 9, 190, 23});
@@ -265,9 +265,9 @@ DocumentPickerView::DocumentPickerView(DocumentPickerRequest request)
     (*root_).add_at(back_to_root_, {12, 50, 70, 32});
     (*root_).add_at(up_, {90, 50, 58, 32});
     (*root_).add_at(path_, {156, 50, 592, 32});
-    (*locations_).set_accessible_name("Available selection roots");
-    (*name_filter_).set_accessible_name("Filename filter");
-    (*name_filter_).set_placeholder_text("Filter names (for example *.txt)");
+    (*locations_).accessible_name = "Available selection roots";
+    (*name_filter_).accessible_name = "Filename filter";
+    (*name_filter_).placeholder_text = "Filter names (for example *.txt)";
     (*root_).add_at(locations_, {12, 101, 220, 32});
     (*root_).add_at(name_filter_, {244, 101, 504, 32});
     (*root_).add_at(objects_, {12, 143, 736, 324});
@@ -305,22 +305,22 @@ void DocumentPickerView::populate_options() {
         const std::string label = path_utf8(root);
         locations.push_back(label);
     }
-    (*locations_).set_items(std::move(locations));
+    (*locations_).items = std::move(locations);
     std::vector<std::string> filters{};
     filters.reserve(request.filters.size());
     for (const DocumentTypeFilter& filter : request.filters)
         filters.push_back(filter.label);
-    (*filter_).set_items(std::move(filters));
-    (*filter_).set_visible(!request.filters.empty());
+    (*filter_).items = std::move(filters);
+    (*filter_).visible = !request.filters.empty();
 }
 
 void DocumentPickerView::connect_callbacks() {
     subscriptions_.reserve(14U);
     {
-        const gui_forms::Delegate<std::optional<std::size_t>> callback =
-            gui_forms::Delegate<std::optional<std::size_t>>::bind<
+        const gui_forms::Delegate<stxlib::Optional<std::size_t>> callback =
+            gui_forms::Delegate<stxlib::Optional<std::size_t>>::bind<
                 DocumentPickerView, &DocumentPickerView::location_changed>(*this);
-        gui_forms::Event<std::optional<std::size_t>>& event =
+        gui_forms::Event<stxlib::Optional<std::size_t>>& event =
             (*locations_).selected_index_changed();
         gui_forms::SubscriptionToken subscription = event.subscribe(callback);
         subscriptions_.push_back(std::move(subscription));
@@ -329,9 +329,9 @@ void DocumentPickerView::connect_callbacks() {
         // Each picker text box is an edit session: plain Enter commits it
         // (committed()) and stops there, as before GUI.Forms 0.2 made Enter
         // travel on to containers and the accept button by default.
-        (*name_filter_).set_accepts_enter(true);
-        (*path_).set_accepts_enter(true);
-        (*filename_).set_accepts_enter(true);
+        (*name_filter_).accepts_enter = true;
+        (*path_).accepts_enter = true;
+        (*filename_).accepts_enter = true;
         const gui_forms::Delegate<const std::string&> callback =
             gui_forms::Delegate<const std::string&>::bind<
                 DocumentPickerView, &DocumentPickerView::name_filter_committed>(*this);
@@ -369,7 +369,7 @@ void DocumentPickerView::connect_callbacks() {
     {
         // The path box is an in-place editor: plain Escape reverts its text
         // and stops there rather than reaching the dialog's Cancel button.
-        (*path_).set_accepts_escape(true);
+        (*path_).accepts_escape = true;
         const gui_forms::Delegate<> callback =
             gui_forms::Delegate<>::bind<DocumentPickerView, &DocumentPickerView::path_cancelled>(
                 *this);
@@ -396,10 +396,10 @@ void DocumentPickerView::connect_callbacks() {
         subscriptions_.push_back(std::move(subscription));
     }
     {
-        const gui_forms::Delegate<std::optional<std::size_t>> callback =
-            gui_forms::Delegate<std::optional<std::size_t>>::bind<
+        const gui_forms::Delegate<stxlib::Optional<std::size_t>> callback =
+            gui_forms::Delegate<stxlib::Optional<std::size_t>>::bind<
                 DocumentPickerView, &DocumentPickerView::filter_changed>(*this);
-        gui_forms::Event<std::optional<std::size_t>>& event = (*filter_).selected_index_changed();
+        gui_forms::Event<stxlib::Optional<std::size_t>>& event = (*filter_).selected_index_changed();
         gui_forms::SubscriptionToken subscription = event.subscribe(callback);
         subscriptions_.push_back(std::move(subscription));
     }
@@ -449,8 +449,9 @@ void DocumentPickerView::connect_callbacks() {
     }
 }
 
-void DocumentPickerView::location_changed(const std::optional<std::size_t> index) {
-    if (!reloading_ && index && *index < controller_.request().admitted_roots.size() &&
+void DocumentPickerView::location_changed(const stxlib::Optional<std::size_t> selected) {
+    const std::size_t* const index = selected.value();
+    if (!reloading_ && index != nullptr && *index < controller_.request().admitted_roots.size() &&
         controller_.request().admitted_roots[*index] != controller_.request().protected_root)
         navigate_path(controller_.request().admitted_roots[*index]);
 }
@@ -459,7 +460,7 @@ void DocumentPickerView::name_filter_committed(const std::string& value) {
     if (controller_.set_name_filter(value))
         reload();
     else
-        (*status_).set_text(controller_.last_error());
+        (*status_).text = controller_.last_error();
 }
 
 void DocumentPickerView::home_clicked(gui_forms::ButtonBase&) {
@@ -481,7 +482,7 @@ void DocumentPickerView::path_committed(const std::string& value) {
 
 void DocumentPickerView::path_cancelled() {
     const std::string location_text = path_utf8(controller_.browser().location);
-    (*path_).set_text(location_text);
+    (*path_).text = location_text;
 }
 
 void DocumentPickerView::selection_changed(const gui_forms::ObjectSelectionChange&) {
@@ -493,9 +494,9 @@ void DocumentPickerView::selection_changed(const gui_forms::ObjectSelectionChang
                                      (*objects_).selected_ids().end());
         if (!controller_.set_selection(std::move(ids))) {
             (*objects_).clear_selection();
-            (*status_).set_text("Selection is outside this picker profile");
+            (*status_).text = "Selection is outside this picker profile";
         } else {
-            (*filename_).set_text(controller_.filename());
+            (*filename_).text = controller_.filename();
         }
     }
     publish_pending_completion();
@@ -516,10 +517,11 @@ void DocumentPickerView::item_activated(const std::string& stable_id) {
     }
 }
 
-void DocumentPickerView::filter_changed(const std::optional<std::size_t> index) {
+void DocumentPickerView::filter_changed(const stxlib::Optional<std::size_t> selected) {
     if (reloading_)
         return;
-    if (!index || *index >= controller_.request().filters.size())
+    const std::size_t* const index = selected.value();
+    if (index == nullptr || *index >= controller_.request().filters.size())
         return;
     if (controller_.request().filters[*index].id == controller_.active_filter_id())
         return;
@@ -616,7 +618,7 @@ void DocumentPickerView::update_status() {
         PickerUpdateScope update(reloading_);
         const bool valid = controller_.session_valid();
         const bool enabled = valid && !finished_;
-        (*accept_).set_enabled(enabled);
+        (*accept_).enabled = enabled;
         std::string text = "Selection session unavailable - browsing only";
         if (valid) {
             text = std::to_string(controller_.browser().entries.size());
@@ -625,7 +627,7 @@ void DocumentPickerView::update_status() {
                 text += " - local host selection";
             }
         }
-        (*status_).set_text(text);
+        (*status_).text = text;
     }
     publish_pending_completion();
 }
@@ -634,19 +636,19 @@ void DocumentPickerView::reload() {
     {
         PickerUpdateScope update(reloading_);
         const std::string location_text = path_utf8(controller_.browser().location);
-        (*path_).set_text(location_text);
+        (*path_).text = location_text;
         const DocumentPickerRequest& request = controller_.request();
         std::size_t current_root = 0;
         for (std::size_t index = 0; index < request.admitted_roots.size(); ++index) {
             if (request.admitted_roots[index] == request.protected_root)
                 current_root = index;
         }
-        (*locations_).set_selected_index(current_root);
+        (*locations_).selected_index = stxlib::Optional<std::size_t>::of(current_root);
         const std::optional<NavigationTarget> home =
             resolve_navigation_target(request.admitted_roots, controller_.browser().location,
                                       request.home_location, request.home_location);
-        (*back_to_root_).set_enabled(home.has_value());
-        (*up_).set_enabled(controller_.browser().location != controller_.request().protected_root);
+        (*back_to_root_).enabled = home.has_value();
+        (*up_).enabled = controller_.browser().location != controller_.request().protected_root;
         std::vector<gui_forms::ObjectViewItem> items{};
         items.reserve(controller_.browser().entries.size());
         const bool trusted_links = controller_.session_valid() &&
@@ -668,7 +670,7 @@ void DocumentPickerView::reload() {
         (*objects_).set_items(std::move(items));
         (*objects_).clear_selection();
         (void)controller_.set_selection({});
-        (*filename_).set_text(controller_.filename());
+        (*filename_).text = controller_.filename();
         std::optional<std::size_t> selected_filter{};
         for (std::size_t index = 0; index < controller_.request().filters.size(); ++index) {
             const DocumentTypeFilter& value = controller_.request().filters[index];
@@ -676,8 +678,8 @@ void DocumentPickerView::reload() {
                 selected_filter = index;
         }
         if (selected_filter)
-            (*filter_).set_selected_index(*selected_filter);
-        (*hidden_).set_checked(controller_.show_hidden());
+            (*filter_).selected_index = stxlib::Optional<std::size_t>::of(*selected_filter);
+        (*hidden_).checked = controller_.show_hidden();
         update_status();
     }
     publish_pending_completion();
@@ -690,8 +692,8 @@ void DocumentPickerView::navigate_path(std::filesystem::path path) {
             reload();
         } else {
             const std::string location_text = path_utf8(controller_.browser().location);
-            (*path_).set_text(location_text);
-            (*status_).set_text("Location unavailable · " + controller_.last_error());
+            (*path_).text = location_text;
+            (*status_).text = "Location unavailable · " + controller_.last_error();
         }
     }
     publish_pending_completion();
@@ -711,10 +713,10 @@ void DocumentPickerView::accept(const bool overwrite_confirmed) {
         }
     }
     if (save_profile(controller_.request().profile)) {
-        const std::string filename((*filename_).text());
+        const std::string filename((*filename_).text.read());
         const bool filename_valid = controller_.set_filename(filename);
         if (!filename_valid) {
-            (*status_).set_text("Filename exceeds the supported byte limit");
+            (*status_).text = "Filename exceeds the supported byte limit";
             return;
         }
     }
@@ -749,13 +751,13 @@ void DocumentPickerView::publish(DocumentPickerResult result) {
         if (result.accepted() || result.terminal == DocumentPickerTerminal::cancelled) {
             finished_ = true;
             controller_.set_authority_valid(false);
-            (*accept_).set_enabled(false);
+            (*accept_).enabled = false;
         }
         if (result.terminal == DocumentPickerTerminal::validation_error ||
             result.terminal == DocumentPickerTerminal::unavailable) {
-            (*status_).set_text(result.message);
+            (*status_).text = result.message;
         } else if (result.terminal == DocumentPickerTerminal::overwrite_confirmation_required) {
-            (*status_).set_text("Overwrite confirmation required");
+            (*status_).text = "Overwrite confirmation required";
         }
     }
     if (pending_completion_) {

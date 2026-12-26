@@ -181,7 +181,7 @@ void verify_nested_reload(const file_manager::DocumentPickerRequest& request) {
     const std::shared_ptr<gui_forms::CheckBox> hidden =
         std::dynamic_pointer_cast<gui_forms::CheckBox>(hidden_control);
     require(hidden != nullptr, "nested fixture requires hidden control");
-    (*hidden).set_checked(true);
+    (*hidden).checked = true;
     require(view.controller().show_hidden(), "nested reload restores the outer update flag");
 }
 
@@ -232,7 +232,7 @@ void verify_exception_reset(const file_manager::DocumentPickerRequest& request,
     const std::shared_ptr<gui_forms::CheckBox> hidden =
         std::dynamic_pointer_cast<gui_forms::CheckBox>(hidden_control);
     require(hidden != nullptr, "exception fixture requires hidden control");
-    (*hidden).set_checked(true);
+    (*hidden).checked = true;
     require(view.controller().show_hidden(), "control callbacks still run after failed reload");
     view.cancel();
     require(recorder.completed &&
@@ -304,11 +304,11 @@ int run_tests() {
     view.set_orchestrator_session_valid(false);
     completed = false;
     const bool unavailable_click = (*accept).perform_click();
-    require(!(*accept).enabled() && !unavailable_click && !completed,
+    require(!(*accept).enabled.read() && !unavailable_click && !completed,
             "lost Orchestrator session must disable acceptance while browsing remains");
 
     view.present(root);
-    require(!(*accept).enabled(), "reload must retain authority loss");
+    require(!(*accept).enabled.read(), "reload must retain authority loss");
     view.set_orchestrator_session_valid(true);
     const std::shared_ptr<gui_forms::ObjectView> objects =
         std::dynamic_pointer_cast<gui_forms::ObjectView>(
@@ -319,7 +319,7 @@ int run_tests() {
     (*objects).set_selected_ids({(*file_for_reload).stable_id});
     const std::shared_ptr<gui_forms::CheckBox> hidden =
         std::dynamic_pointer_cast<gui_forms::CheckBox>(window.find("file-manager.picker.hidden"));
-    (*hidden).set_checked(true);
+    (*hidden).checked = true;
     require((*objects).selected_ids().empty() && view.controller().selected_ids().empty(),
             "refresh clears visible and semantic selection together");
     const std::vector<file_manager::DirectoryEntry>::const_iterator folder =
@@ -373,7 +373,7 @@ int run_tests() {
     (*save_objects).set_selected_ids({(*save_file).stable_id});
     const std::shared_ptr<gui_forms::TextBox> filename_box =
         std::dynamic_pointer_cast<gui_forms::TextBox>(name);
-    require((*filename_box).text() == "open.txt", "save selection updates visible filename");
+    require((*filename_box).text.read() == "open.txt", "save selection updates visible filename");
     verify_cancel_during_reload(save_request);
     verify_nested_reload(save_request);
     verify_exception_reset(save_request, false);

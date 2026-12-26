@@ -167,17 +167,17 @@ public:
         const Application::TransferProgressReady current{application, state, 7U};
         current();
         const gui_forms::Label& status = *model.form_.file_manager_app_shell_status_ready;
-        if (status.text() != "Cancellation sentinel") return false;
+        if (status.text.read() != "Cancellation sentinel") return false;
         model.cancelled_transfer_generation_.store(0U);
         const Application::TransferProgressReady obsolete{application, state, 6U};
         obsolete();
-        if (status.text() != "Cancellation sentinel") return false;
+        if (status.text.read() != "Cancellation sentinel") return false;
         model.transfer_in_flight_ = false;
         current();
-        if (status.text() != "Cancellation sentinel") return false;
+        if (status.text.read() != "Cancellation sentinel") return false;
         model.transfer_in_flight_ = true;
         current();
-        const bool current_visible = status.text() == "Copying source.txt";
+        const bool current_visible = status.text.read() == "Copying source.txt";
         model.transfer_in_flight_ = false;
         return current_visible;
     }
@@ -446,7 +446,7 @@ void test_operation_completion_preserves_pending_navigation() {
         const gui_forms::TextBox& rename;
         const gui_forms::Command& undo;
         bool operator()() const {
-            const bool ready = rename.visible() && undo.state().enabled;
+            const bool ready = rename.visible.read() && undo.state().enabled;
             return ready;
         }
     };
@@ -518,7 +518,7 @@ void test_transfer_cancellation(const bool move) {
     const std::shared_ptr<gui_forms::Command> paste = Probe::command(*application, "selection.paste");
     const std::shared_ptr<gui_forms::Command> cancel_command = Probe::command(*application, "transfer.cancel");
     require(objects && cancel && status && capture && paste && cancel_command, "transfer controls absent");
-    require(!(*cancel).visible() && !(*cancel_command).state().enabled, "idle must not offer copy cancellation");
+    require(!(*cancel).visible.read() && !(*cancel_command).state().enabled, "idle must not offer copy cancellation");
     wait_for(*application, SourceListed{*objects}, "source listing timed out");
     require(Probe::progress_setup_failure_falls_back(application),
         "mailbox and observer allocation failure must fall back before copying without escaping setup");
@@ -554,7 +554,7 @@ void test_transfer_cancellation(const bool move) {
     struct PreviewReady final {
         const gui_forms::Label& preview;
         bool operator()() const {
-            const bool ready = preview.visible() && preview.text() == "copy fixture\n";
+            const bool ready = preview.visible.read() && preview.text.read() == "copy fixture\n";
             return ready;
         }
     };
@@ -574,14 +574,14 @@ void test_transfer_cancellation(const bool move) {
     wait_for(*application, DestinationReady{*application, fixture.destination()},
         "return navigation must complete before cancelling the queued transfer");
     if (move) {
-        require(!(*cancel).visible() && !(*cancel_command).state().enabled,
+        require(!(*cancel).visible.read() && !(*cancel_command).state().enabled,
             "atomic move must not advertise cancellation");
         const bool cancelled = (*cancel_command).execute("fixture.transfer.move-cancel");
         require(!cancelled && !Probe::cancelled(application, generation, false), "disabled cancel must not cancel a move");
     } else {
         (*window).perform_layout();
         const gui_forms::Rect bounds = (*cancel).absolute_bounds();
-        require((*cancel).effectively_visible() && (*cancel).enabled() && bounds.width >= 90.0 &&
+        require((*cancel).effectively_visible() && (*cancel).enabled.read() && bounds.width >= 90.0 &&
             bounds.height >= 20.0 && bounds.x >= 0.0 && bounds.x + bounds.width <= 800.0 &&
             bounds.y >= 0.0 && bounds.y + bounds.height <= 600.0, "active Cancel copy must fit the footer");
         const bool cancelled = (*window).perform_semantic_action(
@@ -589,17 +589,17 @@ void test_transfer_cancellation(const bool move) {
         require(cancelled && Probe::active(*application), "cancel request must retain busy state until terminal result");
         require(Probe::generation(*application) == generation && Probe::cancelled(application, generation, false) &&
             Probe::cancelled(application, generation, true), "request must revoke both copy routes without changing job identity");
-        require((*cancel).text() == "Stopping…" && !(*cancel).enabled() && !(*paste).state().enabled,
+        require((*cancel).text.read() == "Stopping…" && !(*cancel).enabled.read() && !(*paste).state().enabled,
             "pending cancellation must not offer another request or Paste");
         require(!fs::exists(destination), "queued cancelled copy must not publish a destination");
     }
     (*gate).release();
     wait_for(*application, TransferFinished{*application}, "transfer terminal result timed out");
-    require(!(*gate).expired() && !(*cancel).visible(), "terminal result must retire cancellation controls");
+    require(!(*gate).expired() && !(*cancel).visible.read(), "terminal result must retire cancellation controls");
     if (move) {
         require(fs::exists(destination), "uncancelled move must publish normally");
     } else {
-        require(!fs::exists(destination) && (*status).text() == "Copy cancelled" && (*paste).state().enabled,
+        require(!fs::exists(destination) && (*status).text.read() == "Copy cancelled" && (*paste).state().enabled,
             "cancelled copy must leave no destination and retain capture for retry");
         const bool retried = (*paste).execute("fixture.transfer.retry");
         require(retried, "copy retry must remain available");
@@ -612,7 +612,7 @@ void test_transfer_cancellation(const bool move) {
         const bool late_cancel = (*cancel_command).execute("fixture.transfer.after-commit");
         require(late_cancel, "UI may request cancellation before observing a queued successful result");
         wait_for(*application, TransferFinished{*application}, "committed reply timed out");
-        require(fs::exists(destination) && !(*paste).state().enabled && !(*cancel).visible(),
+        require(fs::exists(destination) && !(*paste).state().enabled && !(*cancel).visible.read(),
             "a committed copy must remain success after a late cancellation request");
     }
     (*application).stop();
@@ -626,7 +626,7 @@ enum class NewFolderCase {
 
 struct RenameVisible final {
     const gui_forms::TextBox& editor;
-    bool operator()() const { return editor.visible(); }
+    bool operator()() const { return editor.visible.read(); }
 };
 struct LocationReady final {
     const file_manager::Application& application;
@@ -692,7 +692,7 @@ void test_new_folder_naming(const NewFolderCase scenario) {
     if (hold_refresh) {
         wait_for(*application, DirectoryCreated{created}, "creation must complete while reads are held");
         (*application).drain_ui();
-        require(!(*rename).visible(),
+        require(!(*rename).visible.read(),
             "created folder must await the authoritative refreshed listing");
     }
     if (scenario == NewFolderCase::settings_queued) {
@@ -700,27 +700,27 @@ void test_new_folder_naming(const NewFolderCase scenario) {
         const gui_forms::Control::Ptr settings_surface = (*window).find("file-manager-app.shell.settings");
         require(settings && settings_surface, "settings completion fixture controls absent");
         const bool opened = (*settings).execute("fixture.new-folder.settings");
-        require(opened && (*settings_surface).visible(), "Settings must open while creation is queued");
+        require(opened && (*settings_surface).visible.read(), "Settings must open while creation is queued");
         const std::shared_ptr<OperationCompleted> completion = std::make_shared<OperationCompleted>();
         Probe::post_operation(*application, std::bind_front(&OperationCompleted::mark, completion));
         (*gate).release();
         wait_for(*application, std::bind_front(&OperationCompleted::ready, completion),
             "creation must finish while Settings is open");
         (*application).drain_ui();
-        require(fs::is_directory(created) && (*settings_surface).visible() && !(*rename).visible(),
+        require(fs::is_directory(created) && (*settings_surface).visible.read() && !(*rename).visible.read(),
             "creation must preserve the Settings surface without opening a name editor");
         const bool returned = (*settings).execute("fixture.new-folder.files");
-        require(returned && !(*settings_surface).visible(), "Back to files must close Settings");
+        require(returned && !(*settings_surface).visible.read(), "Back to files must close Settings");
         wait_for(*application, ObjectNamed{*objects, "New folder 2"},
             "Back to files must refresh a creation completed while Settings was open");
-        require(!(*rename).visible() && !(*gate).expired(),
+        require(!(*rename).visible.read() && !(*gate).expired(),
             "deferred refresh must not reopen the abandoned name editor");
     } else if (navigating) {
         Probe::navigate(*application, fixture.destination());
         (*gate).release();
         wait_for(*application, LocationReady{*application, fixture.destination()}, "newer navigation was lost");
         wait_for(*application, DirectoryCreated{created}, "queued creation must complete after its operation gate releases");
-        require(fs::is_directory(created) && !(*rename).visible() && !(*gate).expired(),
+        require(fs::is_directory(created) && !(*rename).visible.read() && !(*gate).expired(),
             "completed creation must preserve newer navigation without opening an editor");
     } else if (scenario == NewFolderCase::edit_location_after_create) {
         const bool focused = (*focus_location).execute("fixture.new-folder.focus-location");
@@ -728,12 +728,12 @@ void test_new_folder_naming(const NewFolderCase scenario) {
         require(focused && typed && (*window).focused_control() == location, "location editor did not receive focus");
         (*gate).release();
         wait_for(*application, ObjectNamed{*objects, "New folder 2"}, "new-folder refresh timed out during location editing");
-        require(!(*rename).visible() && (*window).focused_control() == location && (*location).text() == "draft path",
+        require(!(*rename).visible.read() && (*window).focused_control() == location && (*location).text.read() == "draft path",
             "new-folder naming must not steal an active text editor's focus or contents");
     } else {
         wait_for(*application, RenameVisible{*rename}, "created folder did not open its name editor");
         const file_manager::ObjectIdentity created_identity = file_manager::observe_identity(created);
-        require(created_identity.available() && (*rename).text() == "New folder 2" &&
+        require(created_identity.available() && (*rename).text.read() == "New folder 2" &&
             (*rename).selected_text() == "New folder 2" && (*window).focused_control() == rename &&
             (*objects).selected_ids().size() == 1U, "new folder name must be fully selected and focused");
         if (scenario == NewFolderCase::commit_name) {
@@ -746,7 +746,7 @@ void test_new_folder_naming(const NewFolderCase scenario) {
                 "naming must rename the exact created directory");
         } else {
             const bool cancelled = (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::escape});
-            require(cancelled && !(*rename).visible() && (*window).focused_control() == objects &&
+            require(cancelled && !(*rename).visible.read() && (*window).focused_control() == objects &&
                 file_manager::observe_identity(created) == created_identity && (*undo).state().enabled,
                 "Escape must retain the default-named folder and creation undo");
         }

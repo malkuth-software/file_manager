@@ -29,8 +29,8 @@ gui_forms::SurfaceMaterial title_material() {
             GradientStop{1.0, Color::rgba(255, 195, 142, 0)},
         }),
     };
-    material.border_edges.bottom =
-        gui_forms::MaterialBorder{Color::rgba(23, 45, 105), 1.0};
+    material.border_edges.bottom = stxlib::Optional<gui_forms::MaterialBorder>::of(
+        gui_forms::MaterialBorder{Color::rgba(23, 45, 105), 1.0});
     return material;
 }
 
@@ -61,24 +61,24 @@ AboutView::AboutView()
       close_(std::make_shared<gui_forms::Button>(
           gui_forms::StableId("file-manager.about.close"), "Close")) {
     (*root_).set_requested_bounds({0, 0, 540, 330});
-    (*root_).set_design_size({540, 330});
+    (*root_).design_size = {540, 330};
     (*root_).set_background(gui_forms::Color::rgba(231, 237, 246));
-    (*root_).set_border_style(gui_forms::BorderStyle::line);
+    (*root_).border_style = gui_forms::BorderStyle::line;
 
     (*title_bar_).set_authored_surface_material(title_material());
-    (*title_bar_).set_accessible_name("About window title bar");
-    (*title_).set_font({gui_forms::FontRole::control, 15.0, 700, false});
-    (*title_).set_foreground(gui_forms::Color::rgba(255, 255, 255));
-    (*title_).set_hit_test_transparent(true);
-    (*heading_).set_font({gui_forms::FontRole::control, 25.0, 700, false});
-    (*heading_).set_foreground(gui_forms::Color::rgba(29, 45, 75));
-    (*version_).set_font({gui_forms::FontRole::control, 11.0, 700, false});
-    (*version_).set_foreground(gui_forms::Color::rgba(62, 97, 163));
-    (*description_).set_text_wrapping(gui_forms::TextWrapping::word);
-    (*description_).set_maximum_lines(3);
-    (*description_).set_font({gui_forms::FontRole::control, 12.0, 400, false});
-    (*authority_).set_font({gui_forms::FontRole::control, 10.0, 700, false});
-    (*composition_).set_font({gui_forms::FontRole::control, 10.0, 700, false});
+    (*title_bar_).accessible_name = "About window title bar";
+    (*title_).font = stxlib::Optional<gui_forms::FontSpec>::of(gui_forms::FontSpec{gui_forms::FontRole::control, 15.0, 700, false});
+    (*title_).fore_color = stxlib::Optional<gui_forms::Color>::of(gui_forms::Color::rgba(255, 255, 255));
+    (*title_).hit_test_transparent = true;
+    (*heading_).font = stxlib::Optional<gui_forms::FontSpec>::of(gui_forms::FontSpec{gui_forms::FontRole::control, 25.0, 700, false});
+    (*heading_).fore_color = stxlib::Optional<gui_forms::Color>::of(gui_forms::Color::rgba(29, 45, 75));
+    (*version_).font = stxlib::Optional<gui_forms::FontSpec>::of(gui_forms::FontSpec{gui_forms::FontRole::control, 11.0, 700, false});
+    (*version_).fore_color = stxlib::Optional<gui_forms::Color>::of(gui_forms::Color::rgba(62, 97, 163));
+    (*description_).text_wrapping = gui_forms::TextWrapping::word;
+    (*description_).maximum_lines = 3;
+    (*description_).font = stxlib::Optional<gui_forms::FontSpec>::of(gui_forms::FontSpec{gui_forms::FontRole::control, 12.0, 400, false});
+    (*authority_).font = stxlib::Optional<gui_forms::FontSpec>::of(gui_forms::FontSpec{gui_forms::FontRole::control, 10.0, 700, false});
+    (*composition_).font = stxlib::Optional<gui_forms::FontSpec>::of(gui_forms::FontSpec{gui_forms::FontRole::control, 10.0, 700, false});
 
     (*root_).add_at(title_bar_, {1, 1, 538, 40});
     (*root_).add_at(title_, {76, 9, 250, 23});

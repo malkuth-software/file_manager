@@ -26,10 +26,8 @@ struct Application::BootstrapUnavailable final {
     std::shared_ptr<Application> self{};
     std::string message{};
     void operator()() const {
-        (*(*self).form_.file_manager_app_shell_title_service).set_text(
-            "Orchestrator · unavailable");
-        (*(*self).form_.file_manager_app_shell_status_summary).set_text(
-            "Base navigation remains available · " + message);
+        (*(*self).form_.file_manager_app_shell_title_service).text = "Orchestrator · unavailable";
+        (*(*self).form_.file_manager_app_shell_status_summary).text = "Base navigation remains available · " + message;
     }
 };
 
@@ -38,8 +36,8 @@ struct Application::BootstrapReady final {
     std::string service{};
     std::string summary{};
     void operator()() const {
-        (*(*self).form_.file_manager_app_shell_title_service).set_text(service);
-        (*(*self).form_.file_manager_app_shell_status_summary).set_text(summary);
+        (*(*self).form_.file_manager_app_shell_title_service).text = service;
+        (*(*self).form_.file_manager_app_shell_status_summary).text = summary;
     }
 };
 
@@ -69,10 +67,8 @@ struct Application::SettingsUnavailable final {
     std::string message{};
     void operator()() const {
         (*self).settings_loading_ = false;
-        (*(*self).form_.file_manager_app_shell_settings_heading_revision).set_text(
-            "service unavailable");
-        (*(*self).form_.file_manager_app_shell_settings_actions_status).set_text(
-            "Settings unavailable · " + message);
+        (*(*self).form_.file_manager_app_shell_settings_heading_revision).text = "service unavailable";
+        (*(*self).form_.file_manager_app_shell_settings_actions_status).text = "Settings unavailable · " + message;
         (*self).update_settings_actions();
     }
 };
@@ -317,8 +313,7 @@ struct Application::SettingsRefreshUnavailable final {
     std::string refresh{};
     void operator()() const {
         (*self).settings_apply_in_flight_ = false;
-        (*(*self).form_.file_manager_app_shell_settings_actions_status).set_text(
-            "Apply failed · " + message + " · refresh failed · " + refresh);
+        (*(*self).form_.file_manager_app_shell_settings_actions_status).text = "Apply failed · " + message + " · refresh failed · " + refresh;
         (*self).update_settings_actions();
         (*self).rebuild_settings_page();
     }
@@ -445,7 +440,7 @@ struct Application::CriteriaUnavailable final {
     void operator()() const {
         if (generation != (*self).search_generation_.load()) return;
         (*self).criteria_loading_ = false;
-        (*(*self).form_.file_manager_app_shell_workspace_selection_content_heading_more_results).set_enabled((*self).criteria_cursor_.has_value());
+        (*(*self).form_.file_manager_app_shell_workspace_selection_content_heading_more_results).enabled = (*self).criteria_cursor_.has_value();
         (*self).update_command_state();
         (*self).set_status("Criteria unavailable", message);
     }
@@ -524,7 +519,7 @@ struct Application::SearchUnavailable final {
     void operator()() const {
         if (generation != (*self).search_generation_.load()) return;
         (*self).search_loading_ = false;
-        (*(*self).form_.file_manager_app_shell_workspace_selection_content_heading_more_results).set_enabled((*self).search_cursor_.has_value());
+        (*(*self).form_.file_manager_app_shell_workspace_selection_content_heading_more_results).enabled = (*self).search_cursor_.has_value();
         (*self).update_command_state();
         (*self).set_status("Search unavailable", message);
     }

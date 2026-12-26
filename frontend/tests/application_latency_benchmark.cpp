@@ -38,14 +38,14 @@ public:
         return application.applied_generation_;
     }
     static void search(Application& application, const std::string& query) {
-        (*application.search_box_).set_text(query);
+        (*application.search_box_).text = query;
         application.apply_filter();
     }
     static bool searching(const Application& application) { return application.search_loading_; }
     static std::uint64_t begin_projection(Application& application) {
         const std::uint64_t previous = application.search_generation_.fetch_add(1U);
         application.filter_ = "entry";
-        (*application.search_box_).set_text("entry");
+        (*application.search_box_).text = "entry";
         const std::uint64_t generation = previous + 1U;
         return generation;
     }
@@ -216,7 +216,9 @@ public:
         options.ready = std::bind_front(&NativeBenchmark::ready, this);
         options.dispatch_pending = std::bind_front(&NativeBenchmark::drain, this);
         options.closed = std::bind_front(&NativeBenchmark::closed, this);
-        const gui_forms::ApplicationResult result = gui_forms::Application::run(
+        gui_forms::Application* const gui_application = gui_forms::Application::current();
+        if (gui_application == nullptr) throw std::runtime_error("the GUI.Forms application was not created");
+        const gui_forms::ApplicationResult result = (*gui_application).run(
             (*application_).make_window(), std::move(options));
         if (result.callback_exception) std::rethrow_exception(result.callback_exception);
         const int status = result.accepted() && !timed_out_ && samples_ == 5 ? 0 : 1;
@@ -401,6 +403,10 @@ int main(int argc, char** argv) {
         if (argc == 3) {
             const bool partial = std::string_view(argv[2]) == "--native-partial";
             if (!partial && std::string_view(argv[2]) != "--native") throw std::runtime_error("unknown benchmark mode");
+            // The GUI.Forms application first, so the benchmark's window joins it.
+            gui_forms::ApplicationCreateResult created =
+                gui_forms::Application::create(gui_forms::ApplicationConfig{});
+            if (!created) throw std::runtime_error("the GUI.Forms application did not start");
             NativeBenchmark native(file_manager::path_from_utf8(argv[1]), partial);
             const int status = native.run();
             return status;

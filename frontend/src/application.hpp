@@ -13,6 +13,8 @@
 #include "fileman_orchestrator/client.hpp"
 
 #include "gui_forms/gui_forms.hpp"
+#include "gui_forms_lab/correspondence_view.hpp"
+#include "gui_forms_lab/instrument_rack.hpp"
 #if defined(__APPLE__)
 #include "gui_forms/platform/macos_host.hpp"
 #endif
@@ -257,7 +259,7 @@ private:
     void operation_loop();
     void navigate_breadcrumb(const std::filesystem::path& target, const gui_forms::CommandInvocation&);
     void on_path_suggestion_activated(const std::size_t index);
-    void on_path_suggestion_dismissed(const gui_forms::PopupDismissReason reason);
+    void on_path_suggestion_dismissed(const gui_forms::OverlayDismissReason reason);
     void on_setting_committed(const gui_forms::PropertyValueChange& change);
     void on_services_refresh(gui_forms::ButtonBase&);
     void on_service_command(const std::string& service_id, const std::string& command_id, const std::optional<std::string>& root, gui_forms::ButtonBase&);
@@ -515,12 +517,12 @@ private:
     PathMap breadcrumb_paths_{};
     std::shared_ptr<gui_forms::ContextMenu> breadcrumb_overflow_menu_{};
     std::vector<std::shared_ptr<gui_forms::Command>> breadcrumb_overflow_commands_{};
-    std::shared_ptr<gui_forms::AnchoredPopupLayer> path_suggestion_layer_{};
+    std::shared_ptr<gui_forms::AnchoredOverlayLayer> path_suggestion_layer_{};
     std::shared_ptr<gui_forms::Panel> path_suggestion_content_{};
     std::shared_ptr<gui_forms::Label> path_resolution_preview_{};
     std::shared_ptr<gui_forms::ListBox> path_suggestion_list_{};
     std::vector<std::filesystem::path> path_suggestion_paths_{};
-    gui_forms::PopupToken path_suggestion_popup_{};
+    gui_forms::OverlayToken path_suggestion_popup_{};
     std::vector<std::shared_ptr<gui_forms::Command>> commands_{};
     std::vector<std::shared_ptr<gui_forms::ContextMenu>> menus_{};
     std::shared_ptr<gui_forms::ContextMenu> move_copy_menu_{};

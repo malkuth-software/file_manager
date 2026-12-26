@@ -41,6 +41,11 @@ find_package(GUIForms 1.0 REQUIRED CONFIG)
 if(NOT TARGET GUIForms::Application)
     message(FATAL_ERROR "Named GUI.Forms package has no GUIForms::Application target")
 endif()
+# The criteria rack (InstrumentRack) and the correspondence view live in
+# GUI.Forms' lab library from 1.0; the SDK installs it with GUI_FORMS_INSTALL_LAB.
+if(NOT TARGET GUIForms::Lab)
+    message(FATAL_ERROR "Named GUI.Forms package has no GUIForms::Lab target")
+endif()
 if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR
    NOT CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 23.1 OR
    CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 23.2)
@@ -181,7 +186,8 @@ target_include_directories(file_manager_application PUBLIC
 target_link_libraries(file_manager_application PUBLIC
     FileManager::FrontendModel
     fileman::orchestrator_client
-    GUIForms::Application)
+    GUIForms::Application
+    GUIForms::Lab)
 target_compile_features(file_manager_application PUBLIC cxx_std_20)
 target_compile_definitions(file_manager_application PRIVATE
     FILE_MANAGER_GUI_FORMS_MANIFEST_ID="${FILE_MANAGER_MANIFEST_ID}")

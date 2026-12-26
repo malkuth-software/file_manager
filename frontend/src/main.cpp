@@ -54,11 +54,11 @@ struct Runtime final {
     void present_picker(const std::filesystem::path& location) {
         if (picker_open || !show_picker || primary_window == nullptr) return;
         picker_return_focus = (*primary_window).focused_control();
-        primary_was_enabled = (*(*primary_window).root()).enabled();
+        primary_was_enabled = (*(*primary_window).root()).enabled.read();
         (*picker).set_authority_valid(true);
         (*picker).present(location);
         picker_open = true;
-        (*(*primary_window).root()).set_enabled(false);
+        (*(*primary_window).root()).enabled = false;
         show_picker();
     }
     void picker_closing(gui_forms::HostCloseRequest&) { (*picker).cancel(); }
@@ -69,7 +69,7 @@ struct Runtime final {
             result.terminal == file_manager::DocumentPickerTerminal::cancelled) {
             if (hide_picker) hide_picker();
             if (picker_open && primary_window != nullptr) {
-                (*(*primary_window).root()).set_enabled(primary_was_enabled);
+                (*(*primary_window).root()).enabled = primary_was_enabled;
                 if (picker_return_focus) (*primary_window).request_focus(picker_return_focus);
             }
             picker_return_focus.reset();
@@ -115,8 +115,7 @@ struct Runtime final {
 #if defined(__APPLE__)
     void mac_ready(std::function<void()> host_wake, std::function<void()> close,
         std::function<gui_forms::HostDialogResult(const gui_forms::HostDialogRequest&)>,
-        std::function<gui_forms::HostServiceStatus(const gui_forms::HostTooltipRequest&)>,
-        std::function<void()>, std::function<gui_forms::HostClipboardTextResult()>,
+        std::function<gui_forms::HostClipboardTextResult()>,
         std::function<gui_forms::HostServiceStatus(std::string_view)>) {
         (*application).bind_host(std::move(host_wake), std::move(close));
     }
@@ -213,6 +212,16 @@ int main(const int argc, char** argv) {
         if (read_only) policy = file_manager::OperationPolicy::read_only;
         if (allow_mutations) policy = file_manager::OperationPolicy::protected_profile;
 
+        // The program's GUI.Forms application first: every window made below
+        // joins it and shares its resources and theme.
+        gui_forms::ApplicationCreateResult created =
+            gui_forms::Application::create(gui_forms::ApplicationConfig{});
+        if (!created) {
+            std::cerr << "File Manager: the GUI.Forms application did not start\n";
+            return 1;
+        }
+        gui_forms::Application& gui_application = *created.application;
+        static_cast<void>(gui_application);
         Runtime runtime{};
         runtime.application = std::make_shared<file_manager::Application>(
             root, quarantine, policy, std::move(engine_root_id));
@@ -310,7 +319,7 @@ int main(const int argc, char** argv) {
         const int result = gui_forms::host::run_macos_application(std::move(windows));
         return result;
 #else
-        const gui_forms::ApplicationResult result = gui_forms::Application::run(std::move(windows));
+        const gui_forms::ApplicationResult result = gui_application.run(std::move(windows));
         (*runtime.application).stop();
         if (result.callback_exception) std::rethrow_exception(result.callback_exception);
         if (!result.accepted()) {

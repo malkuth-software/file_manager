@@ -286,7 +286,7 @@ void require_inspector_name(gui_forms::Window& model, const std::string_view exp
     const std::shared_ptr<gui_forms::Label> preview_name = std::dynamic_pointer_cast<gui_forms::Label>(
         model.find("file-manager-app.shell.workspace.selection.inspector.facts.preview.name"));
     if (!properties || !preview_name) throw std::runtime_error("native inspector controls disappeared");
-    if ((*properties).value("fm.property.name") != expected || (*preview_name).text() != expected) {
+    if ((*properties).value("fm.property.name") != expected || (*preview_name).text.read() != expected) {
         throw std::runtime_error("native inspector retained a stale name after Rename or Undo");
     }
 }
@@ -326,12 +326,12 @@ void exercise_local_actions(PreviewState& state, NSWindow* const native) {
         if (!contains_file(*objects, "New folder") || !(*rename).effectively_visible()) return;
         const file_manager::ObjectIdentity created = file_manager::observe_identity(folder);
         if (!created.available() || created.type != std::filesystem::file_type::directory ||
-            (*rename).text() != "New folder") {
+            (*rename).text.read() != "New folder") {
             throw std::runtime_error("native New Folder did not create and begin naming the directory");
         }
         const bool cancelled = (*state.model).dispatch_key(
             {gui_forms::KeyAction::down, gui_forms::PhysicalKey::escape});
-        if (!cancelled || (*rename).visible()) throw std::runtime_error("native initial naming did not cancel");
+        if (!cancelled || (*rename).visible.read()) throw std::runtime_error("native initial naming did not cancel");
         press_menu_command(state, "fm.menu.edit", "fm.application.menu.menu.popup.row.edit.undo");
         state.stage = PreviewStage::folder_undone;
         return;
@@ -356,7 +356,7 @@ void exercise_local_actions(PreviewState& state, NSWindow* const native) {
             throw std::runtime_error("native F2 did not select the filename basename");
         }
         const bool typed = (*state.model).dispatch_text({"renamed-preview"});
-        if (!typed || (*rename).text() != "renamed-preview.txt") {
+        if (!typed || (*rename).text.read() != "renamed-preview.txt") {
             throw std::runtime_error("native basename edit did not preserve the extension");
         }
         const bool committed = (*state.model).dispatch_key(
@@ -366,11 +366,11 @@ void exercise_local_actions(PreviewState& state, NSWindow* const native) {
         return;
     }
     if (state.stage == PreviewStage::file_renamed) {
-        if (!contains_file(*objects, "renamed-preview.txt") || (*rename).visible()) return;
+        if (!contains_file(*objects, "renamed-preview.txt") || (*rename).visible.read()) return;
         require_inspector_name(*state.model, "renamed-preview.txt");
         const std::shared_ptr<gui_forms::Label> text = std::dynamic_pointer_cast<gui_forms::Label>(
             (*state.model).find("fm.inspector.preview.text"));
-        if (!text || !(*text).effectively_visible() || !(*text).text().starts_with("NATIVE PREVIEW CHECK")) return;
+        if (!text || !(*text).effectively_visible() || !(*text).text.read().starts_with("NATIVE PREVIEW CHECK")) return;
         const file_manager::ObjectIdentity observed = file_manager::observe_identity(renamed);
         if (observed != state.renamed_identity || file_manager::observe_identity(original).available()) {
             throw std::runtime_error("native Rename did not preserve the selected filesystem object");
@@ -404,7 +404,7 @@ void check_location_clipboard(PreviewState& state, gui_forms::PropertyList& prop
     const std::shared_ptr<gui_forms::TextBox> location =
         std::dynamic_pointer_cast<gui_forms::TextBox>(properties.editor("fm.property.location"));
     const std::string expected = file_manager::path_utf8(state.fixture_root);
-    if (!location || !(*location).read_only() || (*location).text() != expected) {
+    if (!location || !(*location).read_only.read() || (*location).text.read() != expected) {
         throw std::runtime_error("native inspector location must retain the full read-only common path");
     }
     const bool focused = (*state.model).request_focus(location);
@@ -450,7 +450,7 @@ void exercise(PreviewState& state) {
         const std::string expected = file_manager::format_bytes(bytes) + " in files";
         if ((*properties).value("fm.property.name") != "3 selected objects" ||
             (*properties).value("fm.property.kind") != "Multiple kinds" ||
-            (*properties).value("fm.property.size") != expected || (*caption).text() != "3 files") {
+            (*properties).value("fm.property.size") != expected || (*caption).text.read() != "3 files") {
             throw std::runtime_error("native selection facts differ from the generated files");
         }
         (*state.model).perform_layout();
@@ -502,12 +502,12 @@ void exercise(PreviewState& state) {
         const gui_forms::Rect bounds = (*objects).absolute_bounds();
         const double scale = (*objects).effective_text_scale();
         const gui_forms::Rect name_header{bounds.x + 10.0, bounds.y + 3.0,
-            50.0 * scale, (*objects).details_row_height() * scale - 2.0};
+            50.0 * scale, (*objects).details_row_height.read() * scale - 2.0};
         const std::size_t pixels = matching_pixels(native.contentView, name_header, PixelMatch::dark_text);
         state.last_header_rect = name_header;
         state.last_header_pixels = pixels;
         if (pixels < 15U) return;
-        const std::string selected((*objects).selected_id());
+        const std::string selected((*objects).selected_id.read());
         (*state.model).request_focus(objects);
         const bool focused = (*state.model).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::f6});
         const bool sorted = (*state.model).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::enter});
@@ -519,9 +519,9 @@ void exercise(PreviewState& state) {
             (*objects).items().size() != 3U) {
             throw std::runtime_error("native Details must fit every default header and retain all three fixture rows after sorting");
         }
-        if (!focused || !sorted || (*objects).details_sort().column.value != "name" ||
-            (*objects).details_sort().direction != gui_forms::ObjectSortDirection::descending ||
-            (*objects).selected_id() != selected) {
+        if (!focused || !sorted || (*objects).details_sort.read().column.value != "name" ||
+            (*objects).details_sort.read().direction != gui_forms::ObjectSortDirection::descending ||
+            (*objects).selected_id.read() != selected) {
             throw std::runtime_error("native Details header route failed to sort while preserving selection");
         }
         NSView* const view = native.contentView;
@@ -560,7 +560,7 @@ void exercise(PreviewState& state) {
             const gui_forms::Control::Ptr surface = (*state.model).find(
                 "file-manager-app.shell.workspace.selection.inspector.facts.preview.surface");
             if (!surface) throw std::runtime_error("preview surface is absent");
-            if (!(*surface).visible()) {
+            if (!(*surface).visible.read()) {
                 const bool expanded = (*state.model).perform_semantic_action(
                     "file-manager-app.shell.workspace.selection.inspector.facts.preview.toggle",
                     gui_forms::SemanticAction::press);
@@ -589,9 +589,9 @@ void exercise(PreviewState& state) {
     }
     const bool unsupported = state.stage == PreviewStage::unsupported;
     const bool content_ready = unsupported
-        ? (*text).text().find("Preview is not available") != std::string::npos
-        : (*text).text().starts_with("NATIVE PREVIEW CHECK");
-    if (!content_ready || !(*text).effectively_visible() || (*picture).visible()) return;
+        ? (*text).text.read().find("Preview is not available") != std::string::npos
+        : (*text).text.read().starts_with("NATIVE PREVIEW CHECK");
+    if (!content_ready || !(*text).effectively_visible() || (*picture).visible.read()) return;
     const std::size_t pixels = matching_pixels(native.contentView, (*text).absolute_bounds(), PixelMatch::light_text);
     if (pixels < 25U) return;
     require_filled_preview(*state.model, *text);
@@ -599,7 +599,7 @@ void exercise(PreviewState& state) {
         const std::shared_ptr<gui_forms::Label> coverage = std::dynamic_pointer_cast<gui_forms::Label>(
             (*state.model).find("file-manager-app.shell.workspace.selection.inspector.facts.preview.kind"));
         if (!coverage || !(*coverage).effectively_visible() ||
-            (*coverage).text() != "Text excerpt · 64 KiB limit" ||
+            (*coverage).text.read() != "Text excerpt · 64 KiB limit" ||
             (*coverage).absolute_bounds().y < (*text).absolute_bounds().bottom()) {
             throw std::runtime_error("native text truncation notice must remain outside the clipped body");
         }
@@ -673,7 +673,7 @@ void run_step(void* const context) {
 void host_ready(const std::shared_ptr<PreviewState>& state,
     std::function<void()> wake, std::function<void()> close,
     std::function<gui_forms::HostDialogResult(const gui_forms::HostDialogRequest&)>,
-    std::function<gui_forms::HostServiceStatus(const gui_forms::HostTooltipRequest&)>,
+    std::function<gui_forms::HostServiceStatus(const gui_forms::ToolTipRequest&)>,
     std::function<void()>, std::function<gui_forms::HostClipboardTextResult()>,
     std::function<gui_forms::HostServiceStatus(std::string_view)>) {
     (*state).close = close;

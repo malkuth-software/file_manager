@@ -4,6 +4,7 @@
 
 #include "gui_forms/gui_forms.hpp"
 
+#include <stxlib/optional.hpp>
 #include <memory>
 #include <vector>
 
@@ -36,7 +37,7 @@ class DocumentPickerView final {
   private:
     void populate_options();
     void connect_callbacks();
-    void location_changed(const std::optional<std::size_t> index);
+    void location_changed(stxlib::Optional<std::size_t> selected);
     void name_filter_committed(const std::string& value);
     void home_clicked(gui_forms::ButtonBase&);
     void up_clicked(gui_forms::ButtonBase&);
@@ -44,7 +45,7 @@ class DocumentPickerView final {
     void path_cancelled();
     void selection_changed(const gui_forms::ObjectSelectionChange&);
     void item_activated(const std::string& stable_id);
-    void filter_changed(const std::optional<std::size_t> index);
+    void filter_changed(stxlib::Optional<std::size_t> selected);
     void hidden_changed(const bool checked);
     void filename_changed(const std::string& value);
     void filename_committed(const std::string&);

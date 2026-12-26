@@ -98,7 +98,7 @@ class ApplicationInteractionProbe final {
         const std::uint64_t previous_generation = application.search_generation_.fetch_add(1U);
         const std::uint64_t generation = previous_generation + 1U;
         application.filter_ = query;
-        (*application.search_box_).set_text(query);
+        (*application.search_box_).text = query;
         fileman::orchestrator::SearchPageInfo page{};
         page.terminal = "complete";
         page.source = "live";
@@ -120,7 +120,7 @@ class ApplicationInteractionProbe final {
         const std::uint64_t generation = application.search_generation_.load();
         application.criteria_showing_ = criteria;
         application.filter_ = "coverage";
-        (*application.search_box_).set_text("coverage");
+        (*application.search_box_).text = "coverage";
         PreparedSearchPage prepared = prepare_search_page(application.protected_root_, std::move(page), {}, std::move(request));
         if (criteria) application.apply_engine_criteria(std::move(prepared), generation, append);
         else application.apply_engine_search(std::move(prepared), "coverage", generation, append);
@@ -227,7 +227,7 @@ class ApplicationInteractionProbe final {
         const std::uint64_t generation = previous_generation + 1U;
         application.criteria_showing_ = true;
         application.criteria_loading_ = true;
-        (*application.criteria_console_).set_visible(true);
+        (*application.criteria_console_).visible = true;
         fileman::orchestrator::SearchPageInfo page{};
         page.terminal = "complete";
         page.source = std::move(source);
@@ -392,6 +392,16 @@ void require_eventually(file_manager::Application& application, Predicate predic
         std::this_thread::sleep_for(1ms);
     }
     application.drain_ui();
+}
+
+// A property row's value as standard text, absent when the list has no such
+// row; PropertyList answers in GUI.Forms' own Optional<String>.
+std::optional<std::string> property_value(const gui_forms::PropertyList& properties,
+                                          const std::string_view row_id) {
+    const stxlib::Optional<gui_forms::String> value = properties.value(row_id);
+    const gui_forms::String* const text = value.value();
+    if (text == nullptr) return std::nullopt;
+    return (*text).to_std_string();
 }
 
 bool has_object_named(const gui_forms::ObjectView& objects, const std::string_view name) {
@@ -566,7 +576,7 @@ void host_noop() {}
 struct TextPreviewReady final {
     const gui_forms::Label& text;
     bool operator()() const {
-        const bool ready = text.visible() && text.text().starts_with("root");
+        const bool ready = text.visible.read() && text.text.read().starts_with("root");
         return ready;
     }
 };
@@ -574,7 +584,7 @@ struct TextPreviewReady final {
 struct ImagePreviewReady final {
     const gui_forms::PictureBox& picture;
     bool operator()() const {
-        const bool ready = picture.visible() && picture.has_valid_image();
+        const bool ready = picture.visible.read() && picture.has_valid_image();
         return ready;
     }
 };
@@ -582,7 +592,7 @@ struct ImagePreviewReady final {
 struct UnavailablePreviewReady final {
     const gui_forms::Label& text;
     bool operator()() const {
-        const bool ready = text.visible() && text.text().starts_with("Preview is not available");
+        const bool ready = text.visible.read() && text.text.read().starts_with("Preview is not available");
         return ready;
     }
 };
@@ -773,19 +783,19 @@ void test_application_controls_navigate_real_directories() {
     const gui_forms::Control::Ptr empty_preview = (*window).find(
         "file-manager-app.shell.workspace.selection.inspector.facts.preview.surface");
     const gui_forms::Control::Ptr empty_properties = (*window).find("fm.selection.properties");
-    require(empty_preview && empty_properties && !(*empty_preview).visible() &&
-                !(*empty_properties).visible(),
+    require(empty_preview && empty_properties && !(*empty_preview).visible.read() &&
+                !(*empty_properties).visible.read(),
             "no selection must retain a compact prompt without an empty preview or editable facts");
     const std::shared_ptr<gui_forms::MenuStrip> readable_menu =
         std::dynamic_pointer_cast<gui_forms::MenuStrip>((*window).find("fm.application.menu"));
     const std::shared_ptr<gui_forms::PropertyList> readable_properties =
         std::dynamic_pointer_cast<gui_forms::PropertyList>(empty_properties);
-    require(readable_menu && (*readable_menu).font().size == 13.0 && readable_properties &&
-                (*readable_properties).font().size == 13.0 &&
-                (*readable_properties).row_height() >= 30.0 && (*breadcrumb).font().size == 13.0 &&
-                (*breadcrumb).appearance() == gui_forms::BreadcrumbAppearance::raised &&
-                (*tree).font().size == 13.0 && (*tree).item_height() >= 26.0 &&
-                (*objects).font().size == 13.0 && (*objects).details_row_height() >= 28.0,
+    require(readable_menu && (*readable_menu).font.read().size == 13.0 && readable_properties &&
+                (*readable_properties).font.read().size == 13.0 &&
+                (*readable_properties).row_height.read() >= 30.0 && (*breadcrumb).font.read().size == 13.0 &&
+                (*breadcrumb).appearance.read() == gui_forms::BreadcrumbAppearance::raised &&
+                (*tree).font.read().size == 13.0 && (*tree).item_height.read() >= 26.0 &&
+                (*objects).font.read().size == 13.0 && (*objects).details_row_height.read() >= 28.0,
             "folder content must use readable fonts and row targets");
 
     const std::optional<gui_forms::TreeViewItem> admitted_root =
@@ -804,7 +814,7 @@ void test_application_controls_navigate_real_directories() {
     const std::shared_ptr<gui_forms::Button> root_mode =
         std::dynamic_pointer_cast<gui_forms::Button>((*window).find("fm.navigation.root-mode"));
     (*window).perform_layout();
-    require(root_mode && (*root_mode).text() == tree_fixture.root().filename().string(),
+    require(root_mode && (*root_mode).text.read() == tree_fixture.root().filename().string(),
             "tree header must expose the active honest root mode");
     const gui_forms::Control::Ptr tree_header =
         (*window).find("file-manager-app.shell.workspace.sidebar.header");
@@ -857,7 +867,7 @@ void test_application_controls_navigate_real_directories() {
         bool operator()() const {
 
             const std::optional<gui_forms::TreeViewItem> home = tree_item(*tree, "Home");
-            const bool ready = home && (*home).depth == 0U && (*root_mode).text() == "Home";
+            const bool ready = home && (*home).depth == 0U && (*root_mode).text.read() == "Home";
             return ready;
         }
     };
@@ -922,11 +932,11 @@ void test_application_controls_navigate_real_directories() {
         bool operator()() const {
 
             const bool ready =
-                preview_house_icon && (*preview_house_icon).visible() &&
+                preview_house_icon && (*preview_house_icon).visible.read() &&
                 (*preview_house_icon).image_key() == "folder" &&
                 (*preview_house_icon).image_list() &&
                 (*(*preview_house_icon).image_list()).image_size() == gui_forms::Size{72.0, 72.0} &&
-                preview_glyph && !(*preview_glyph).visible();
+                preview_glyph && !(*preview_glyph).visible.read();
             return ready;
         }
     };
@@ -978,7 +988,7 @@ void test_application_controls_navigate_real_directories() {
         const bool semantic_action_handled = (*window).perform_semantic_action(
             (*breadcrumb).edit_stable_id(), gui_forms::SemanticAction::press);
         require(semantic_action_handled, diagnostic);
-        require((*breadcrumb).editing() && (*path_editor).visible(), diagnostic);
+        require((*breadcrumb).editing.read() && (*path_editor).visible.read(), diagnostic);
     }
     const std::chrono::steady_clock::time_point initial_preview_deadline =
         std::chrono::steady_clock::now() + 3s;
@@ -988,15 +998,15 @@ void test_application_controls_navigate_real_directories() {
             std::dynamic_pointer_cast<gui_forms::Label>(
                 (*window).find("fm.path.resolution-preview"));
         const gui_forms::Control::Ptr list = (*window).find("fm.path.suggestions.list");
-        if (preview && (*preview).text().starts_with("Resolved: ") && list)
+        if (preview && (*preview).text.read().starts_with("Resolved: ") && list)
             break;
         if (std::chrono::steady_clock::now() >= initial_preview_deadline) {
             const gui_forms::Control::Ptr layer = (*window).find("fm.path.suggestions.layer");
             throw std::runtime_error("direct path mode must publish a factual canonical preview "
                                      "and bounded local suggestions: editing=" +
-                                     std::to_string((*breadcrumb).editing()) +
-                                     " editor=" + std::string((*path_editor).text()) + " preview=" +
-                                     (preview ? (*preview).text() : std::string("<absent>")) +
+                                     std::to_string((*breadcrumb).editing.read()) +
+                                     " editor=" + std::string((*path_editor).text.read()) + " preview=" +
+                                     (preview ? (*preview).text.read() : std::string("<absent>")) +
                                      " list=" + std::to_string(static_cast<bool>(list)) +
                                      " layer=" + std::to_string(static_cast<bool>(layer)));
         }
@@ -1020,7 +1030,7 @@ void test_application_controls_navigate_real_directories() {
                 std::dynamic_pointer_cast<gui_forms::ListBox>(
                     (*window).find("fm.path.suggestions.list"));
             const bool ready =
-                list && !(*list).items().empty() && (*list).items().front() == "Documents";
+                list && !(*list).items.read().empty() && (*list).items.read().front() == "Documents";
             return ready;
         }
     };
@@ -1032,8 +1042,8 @@ void test_application_controls_navigate_real_directories() {
         const bool key_handled =
             (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::tab});
         require(key_handled, diagnostic);
-        require((*path_editor).text() == (tree_fixture.root() / "Documents").string() &&
-                    (*breadcrumb).editing(),
+        require((*path_editor).text.read() == (tree_fixture.root() / "Documents").string() &&
+                    (*breadcrumb).editing.read(),
                 diagnostic);
     }
     struct DocumentsResolutionReady final {
@@ -1046,7 +1056,7 @@ void test_application_controls_navigate_real_directories() {
                     (*window).find("fm.path.resolution-preview"));
             const bool ready =
                 preview &&
-                (*preview).text() == "Resolved: " + (tree_fixture.root() / "Documents").string();
+                (*preview).text.read() == "Resolved: " + (tree_fixture.root() / "Documents").string();
             return ready;
         }
     };
@@ -1058,7 +1068,7 @@ void test_application_controls_navigate_real_directories() {
         const bool key_handled =
             (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::escape});
         require(key_handled, diagnostic);
-        require(!(*breadcrumb).editing() && (*path_editor).text() == tree_fixture.root().string() &&
+        require(!(*breadcrumb).editing.read() && (*path_editor).text.read() == tree_fixture.root().string() &&
                     (*window).find("fm.path.suggestions.layer") == nullptr,
                 diagnostic);
     }
@@ -1083,7 +1093,7 @@ void test_application_controls_navigate_real_directories() {
                 std::dynamic_pointer_cast<gui_forms::ListBox>(
                     (*window).find("fm.path.suggestions.list"));
             const bool ready =
-                list && !(*list).items().empty() && (*list).items().front() == "Documents";
+                list && !(*list).items.read().empty() && (*list).items.read().front() == "Documents";
             return ready;
         }
     };
@@ -1107,8 +1117,8 @@ void test_application_controls_navigate_real_directories() {
         const bool pointer_handled_2 = (*window).dispatch_pointer(
             {gui_forms::PointerAction::up, gui_forms::PointerButton::primary, suggestion_center});
         require(pointer_handled_2, diagnostic);
-        require((*path_editor).text() == (tree_fixture.root() / "Documents").string() &&
-                    (*breadcrumb).editing() && (*window).focused_control() == path_editor,
+        require((*path_editor).text.read() == (tree_fixture.root() / "Documents").string() &&
+                    (*breadcrumb).editing.read() && (*window).focused_control() == path_editor,
                 diagnostic);
     }
     {
@@ -1117,7 +1127,7 @@ void test_application_controls_navigate_real_directories() {
         const bool key_handled =
             (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::escape});
         require(key_handled, diagnostic);
-        require(!(*breadcrumb).editing(), diagnostic);
+        require(!(*breadcrumb).editing.read(), diagnostic);
     }
 
     {
@@ -1137,9 +1147,9 @@ void test_application_controls_navigate_real_directories() {
         }
     }
     require(!unadmitted_path.empty(), "fixture needs one unused drive letter");
-    (*path_editor).set_text(unadmitted_path);
+    (*path_editor).text = unadmitted_path;
 #else
-    (*path_editor).set_text("/definitely/not/an/admitted/file-manager/root");
+    (*path_editor).text = "/definitely/not/an/admitted/file-manager/root";
 #endif
     struct InvalidPathResolved final {
         const std::unique_ptr<gui_forms::Window>& window;
@@ -1151,10 +1161,10 @@ void test_application_controls_navigate_real_directories() {
 #if defined(__linux__)
             // The real '/' root is admitted on Linux. This spelling is inside
             // that scope but missing; it must not be mislabeled out-of-scope.
-            const bool ready = preview && (*preview).text().starts_with("Unavailable: ");
+            const bool ready = preview && (*preview).text.read().starts_with("Unavailable: ");
             return ready;
 #else
-            const bool ready = preview && (*preview).text().starts_with("Not admitted: ");
+            const bool ready = preview && (*preview).text.read().starts_with("Not admitted: ");
             return ready;
 #endif
         }
@@ -1179,8 +1189,8 @@ void test_application_controls_navigate_real_directories() {
             const std::shared_ptr<gui_forms::Label> status =
                 std::dynamic_pointer_cast<gui_forms::Label>(
                     (*window).find("file-manager-app.shell.status.ready"));
-            const bool ready = (*path_editor).text() == tree_fixture.root().string() && status &&
-                               (*status).text() == "Location unavailable";
+            const bool ready = (*path_editor).text.read() == tree_fixture.root().string() && status &&
+                               (*status).text.read() == "Location unavailable";
             return ready;
         }
     };
@@ -1194,13 +1204,13 @@ void test_application_controls_navigate_real_directories() {
         const bool key_handled =
             (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::enter});
         require(key_handled, diagnostic);
-        require(!(*breadcrumb).editing() && (*path_editor).text() == tree_fixture.root().string(),
+        require(!(*breadcrumb).editing.read() && (*path_editor).text.read() == tree_fixture.root().string(),
                 diagnostic);
     }
     const std::shared_ptr<gui_forms::Label> status_ready =
         std::dynamic_pointer_cast<gui_forms::Label>(
             (*window).find("file-manager-app.shell.status.ready"));
-    require(status_ready && (*status_ready).text() == "Location not admitted",
+    require(status_ready && (*status_ready).text.read() == "Location not admitted",
             "invalid path rollback must remain explicit in the status surface");
 #endif
 
@@ -1210,10 +1220,10 @@ void test_application_controls_navigate_real_directories() {
             (*breadcrumb).edit_stable_id(), gui_forms::SemanticAction::press);
         require(semantic_action_handled, diagnostic);
     }
-    (*path_editor).set_text("uncommitted-click-away");
+    (*path_editor).text = "uncommitted-click-away";
     const gui_forms::Control::Ptr click_away_surface =
         (*window).find("file-manager-app.shell.title");
-    require(click_away_surface != nullptr && !(*click_away_surface).focusable(),
+    require(click_away_surface != nullptr && !(*click_away_surface).focusable.read(),
             "click-away fixture must be a visible non-focusable retained surface");
     const gui_forms::Rect click_away_bounds = (*click_away_surface).absolute_bounds();
     const bool click_away_handled =
@@ -1222,11 +1232,11 @@ void test_application_controls_navigate_real_directories() {
                                     {click_away_bounds.x + click_away_bounds.width * 0.5,
                                      click_away_bounds.y + click_away_bounds.height * 0.5}});
     static_cast<void>(click_away_handled);
-    if ((*breadcrumb).editing() || (*path_editor).text() != tree_fixture.root().string()) {
+    if ((*breadcrumb).editing.read() || (*path_editor).text.read() != tree_fixture.root().string()) {
         throw std::runtime_error("primary click on a non-focusable outside surface must roll back "
                                  "path editing: editing=" +
-                                 std::to_string((*breadcrumb).editing()) +
-                                 " text=" + std::string((*path_editor).text()) +
+                                 std::to_string((*breadcrumb).editing.read()) +
+                                 " text=" + std::string((*path_editor).text.read()) +
                                  " outside-bounds=" + std::to_string(click_away_bounds.x) + "," +
                                  std::to_string(click_away_bounds.y) + "," +
                                  std::to_string(click_away_bounds.width) + "," +
@@ -1239,7 +1249,7 @@ void test_application_controls_navigate_real_directories() {
             (*breadcrumb).edit_stable_id(), gui_forms::SemanticAction::press);
         require(semantic_action_handled, diagnostic);
     }
-    (*path_editor).set_text("Documents");
+    (*path_editor).text = "Documents";
     {
         const std::string diagnostic =
             "relative direct path commit must route through the retained editor";
@@ -1378,7 +1388,7 @@ void test_application_controls_navigate_real_directories() {
     require_eventually(*application, ObjectNamed{*objects, "inside.txt"},
                        "one tree selection must navigate without requiring a double-click");
     const std::optional<gui_forms::TreeViewItem> nested = tree_item(*tree, "Nested");
-    require(nested && (*nested).depth == 2U && (*tree).selected_id() == documents_tree,
+    require(nested && (*nested).depth == 2U && (*tree).selected_id.read() == documents_tree,
             "current ancestry must remain hierarchical and select its folder row");
 
     (*application).stop();
@@ -1432,7 +1442,7 @@ void test_details_headers_sort_without_opening_objects() {
     presentation.text_scale = 1.0;
     (*window).set_presentation_settings(presentation);
     (*window).perform_layout();
-    (*objects).set_selected_id(document_id);
+    (*objects).selected_id = document_id;
     (*objects).set_details_column_width({"name"}, 310.0);
     (*window).resize({1100.0, 674.0});
     (*window).perform_layout();
@@ -1453,24 +1463,24 @@ void test_details_headers_sort_without_opening_objects() {
         {gui_forms::KeyAction::down, gui_forms::PhysicalKey::f6});
     const bool sorted = (*window).dispatch_key(
         {gui_forms::KeyAction::down, gui_forms::PhysicalKey::enter});
-    require(focused_header && sorted && (*objects).details_sort().column.value == "name" &&
-                (*objects).details_sort().direction == gui_forms::ObjectSortDirection::descending &&
-                (*objects).selected_id() == document_id &&
+    require(focused_header && sorted && (*objects).details_sort.read().column.value == "name" &&
+                (*objects).details_sort.read().direction == gui_forms::ObjectSortDirection::descending &&
+                (*objects).selected_id.read() == document_id &&
                 (*objects).details_columns().front().width == 310.0 &&
                 file_manager::ApplicationInteractionProbe::location(*application) == previous_location,
             "header Enter must sort and preserve selection/width without opening the selected folder: focus=" +
                 std::to_string(focused_header) + " sorted=" + std::to_string(sorted) +
-                " column=" + (*objects).details_sort().column.value +
-                " direction=" + std::to_string(static_cast<int>((*objects).details_sort().direction)) +
-                " selected=" + std::string((*objects).selected_id()) + " expected=" + document_id +
+                " column=" + (*objects).details_sort.read().column.value +
+                " direction=" + std::to_string(static_cast<int>((*objects).details_sort.read().direction)) +
+                " selected=" + std::string((*objects).selected_id.read()) + " expected=" + document_id +
                 " width=" + std::to_string((*objects).details_columns().front().width) +
                 " location=" + file_manager::path_utf8(file_manager::ApplicationInteractionProbe::location(*application)));
     const bool next_header = (*window).dispatch_key(
         {gui_forms::KeyAction::down, gui_forms::PhysicalKey::right});
     const bool sorted_type = (*window).dispatch_key(
         {gui_forms::KeyAction::down, gui_forms::PhysicalKey::enter});
-    require(next_header && sorted_type && (*objects).details_sort().column.value == "kind" &&
-                (*objects).details_sort().direction == gui_forms::ObjectSortDirection::ascending,
+    require(next_header && sorted_type && (*objects).details_sort.read().column.value == "kind" &&
+                (*objects).details_sort.read().direction == gui_forms::ObjectSortDirection::ascending,
             "first type-header request must publish accepted ascending order");
     const std::uintmax_t expected_size = std::filesystem::file_size(fixture.root() / "root.txt");
     for (const gui_forms::ObjectViewItem& item : (*objects).items()) {
@@ -1488,12 +1498,12 @@ void test_details_headers_sort_without_opening_objects() {
     for (const std::string_view header : remaining_headers) {
         const bool advanced = (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::right});
         const bool ascending = (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::enter});
-        require(advanced && ascending && (*objects).details_sort().column.value == header &&
-                    (*objects).details_sort().direction == gui_forms::ObjectSortDirection::ascending,
+        require(advanced && ascending && (*objects).details_sort.read().column.value == header &&
+                    (*objects).details_sort.read().direction == gui_forms::ObjectSortDirection::ascending,
                 "new factual header must accept ascending order");
         const bool descending = (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::enter});
-        require(descending && (*objects).details_sort().column.value == header &&
-                    (*objects).details_sort().direction == gui_forms::ObjectSortDirection::descending,
+        require(descending && (*objects).details_sort.read().column.value == header &&
+                    (*objects).details_sort.read().direction == gui_forms::ObjectSortDirection::descending,
                 "second factual header activation must accept descending order");
     }
     file_manager::ApplicationInteractionProbe::apply_sort(*application, "name", gui_forms::ObjectSortDirection::ascending);
@@ -1515,12 +1525,12 @@ void test_details_headers_sort_without_opening_objects() {
         }
     }
     require(publication_threw && (*objects).items().front().name == "Pictures" &&
-                (*objects).details_sort().column.value == "name" &&
-                (*objects).details_sort().direction == gui_forms::ObjectSortDirection::descending &&
+                (*objects).details_sort.read().column.value == "name" &&
+                (*objects).details_sort.read().direction == gui_forms::ObjectSortDirection::descending &&
                 file_manager::ApplicationInteractionProbe::sort_is(*application, "name",
                     gui_forms::ObjectSortDirection::descending),
             "postcommit failure must leave actual order, accepted indicator and application intent in agreement");
-    (*objects).set_selected_id(document_id);
+    (*objects).selected_id = document_id;
     const bool body = (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::escape});
     const bool opened = (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::enter});
     require(body && opened, "body Enter must still activate the selected folder");
@@ -1536,7 +1546,7 @@ void test_details_headers_sort_without_opening_objects() {
     require_eventually(*application, OpenedFolder{*application, root}, "body activation must navigate");
     require((*objects).details_columns().front().width == 310.0,
             "directory replacement must preserve the session's resized columns");
-    const gui_forms::ObjectDetailsSort before_rejection = (*objects).details_sort();
+    const gui_forms::ObjectDetailsSort before_rejection = (*objects).details_sort.read();
     bool rejected{};
     try {
         file_manager::ApplicationInteractionProbe::apply_sort(*application, "invalid-column",
@@ -1544,8 +1554,8 @@ void test_details_headers_sort_without_opening_objects() {
     } catch (const std::invalid_argument&) { rejected = true; }
     require(rejected && file_manager::ApplicationInteractionProbe::sort_is(*application,
                 before_rejection.column.value, before_rejection.direction) &&
-                (*objects).details_sort().column == before_rejection.column &&
-                (*objects).details_sort().direction == before_rejection.direction,
+                (*objects).details_sort.read().column == before_rejection.column &&
+                (*objects).details_sort.read().direction == before_rejection.direction,
             "rejected publication must restore application sort intent and old indicator");
 }
 
@@ -1585,12 +1595,12 @@ void test_search_coverage_survives_paging_and_resets_on_replacement() {
     partial.coverage.warnings = std::vector<std::string>{"manual reconcile required"};
     file_manager::ApplicationInteractionProbe::show_coverage_page(*application, partial, false, false);
     (*window).perform_layout();
-    require((*ready).text() == "No matches shown · partial search" && (*ready).effectively_visible() &&
-                (*ready).absolute_bounds().width > 0.0 && (*more).enabled(),
+    require((*ready).text.read() == "No matches shown · partial search" && (*ready).effectively_visible() &&
+                (*ready).absolute_bounds().width > 0.0 && (*more).enabled.read(),
             "empty partial pages must disclose incomplete search and retain continuation");
-    require((*summary).text().find("index needs refresh") != std::string::npos &&
-                (*summary).text().find("locations unavailable") != std::string::npos &&
-                (*summary).text().find("more results available") != std::string::npos,
+    require((*summary).text.read().find("index needs refresh") != std::string::npos &&
+                (*summary).text.read().find("locations unavailable") != std::string::npos &&
+                (*summary).text.read().find("more results available") != std::string::npos,
             "catalogue coverage must survive worker preparation and reach application status");
 
     fileman::orchestrator::SearchPageInfo final_page{};
@@ -1603,10 +1613,10 @@ void test_search_coverage_survives_paging_and_resets_on_replacement() {
     final_page.coverage.warnings = std::vector<std::string>{};
     final_page.results = {{"root.txt", fixture.root() / "root.txt", "file", 0U, false}};
     file_manager::ApplicationInteractionProbe::show_coverage_page(*application, final_page, true, false);
-    require((*ready).text() == "1 match shown · index needs refresh" && !(*more).enabled() &&
-                (*summary).text().find("search reported warnings") != std::string::npos &&
-                (*summary).text().find("locations unavailable") != std::string::npos &&
-                (*summary).text().find("more results available") == std::string::npos,
+    require((*ready).text.read() == "1 match shown · index needs refresh" && !(*more).enabled.read() &&
+                (*summary).text.read().find("search reported warnings") != std::string::npos &&
+                (*summary).text.read().find("locations unavailable") != std::string::npos &&
+                (*summary).text.read().find("more results available") == std::string::npos,
             "a completed continuation must not erase earlier coverage gaps or keep a stale more-results claim");
 
     fileman::orchestrator::SearchPageInfo live{};
@@ -1616,33 +1626,33 @@ void test_search_coverage_survives_paging_and_resets_on_replacement() {
     live.coverage.warnings = std::vector<std::string>{};
     live.coverage.unavailable_paths = std::vector<std::string>{};
     file_manager::ApplicationInteractionProbe::show_coverage_page(*application, live, false, false);
-    require((*ready).text() == "No matches shown" &&
-                (*summary).text().find("index needs refresh") == std::string::npos &&
-                (*summary).text().find("locations unavailable") == std::string::npos &&
-                (*summary).text().find("search reported warnings") == std::string::npos,
+    require((*ready).text.read() == "No matches shown" &&
+                (*summary).text.read().find("index needs refresh") == std::string::npos &&
+                (*summary).text.read().find("locations unavailable") == std::string::npos &&
+                (*summary).text.read().find("search reported warnings") == std::string::npos,
             "replacement search must retire coverage from the previous query");
 
     live.coverage.warnings.reset();
     file_manager::ApplicationInteractionProbe::show_coverage_page(*application, live, false, false);
-    require((*ready).text() == "No matches shown · coverage unavailable",
+    require((*ready).text.read() == "No matches shown · coverage unavailable",
             "missing coverage must not be silently treated as a fully observed empty result");
     live.terminal = "partial";
     live.complete = false;
     file_manager::ApplicationInteractionProbe::show_coverage_page(*application, live, false, false);
-    require(!(*more).enabled() && (*ready).text() == "No matches shown · partial search" &&
-                (*summary).text().find("search incomplete; no more results available") != std::string::npos,
+    require(!(*more).enabled.read() && (*ready).text.read() == "No matches shown · partial search" &&
+                (*summary).text.read().find("search incomplete; no more results available") != std::string::npos,
             "partial pages without a cursor must not promise a continuation");
 
     file_manager::ApplicationInteractionProbe::show_coverage_page(*application, partial, false, true);
-    require((*ready).text() == "No criteria matches shown · partial search" &&
-                (*summary).text().find("indexed matches may have changed") != std::string::npos,
+    require((*ready).text.read() == "No criteria matches shown · partial search" &&
+                (*summary).text.read().find("indexed matches may have changed") != std::string::npos,
             "criteria must disclose cached-match limits even with zero displayed objects");
     file_manager::ApplicationInteractionProbe::show_coverage_page(*application, final_page, true, true);
-    require((*ready).text() == "1 criteria match shown · index needs refresh",
+    require((*ready).text.read() == "1 criteria match shown · index needs refresh",
             "criteria pagination must retain earlier stale-index coverage");
     final_page.results = {{"missing", fixture.root() / "missing.txt", "file", 0U, false}};
     file_manager::ApplicationInteractionProbe::show_coverage_page(*application, final_page, false, true);
-    require((*ready).text() == "No criteria matches shown · some results omitted",
+    require((*ready).text.read() == "No criteria matches shown · some results omitted",
             "unavailable returned paths must not turn into an authoritative no-match claim");
 }
 
@@ -1967,15 +1977,15 @@ void test_selected_file_previews_reach_visible_layout() {
         "file text must retain literal ampersands rather than interpret keyboard mnemonics");
     const std::shared_ptr<gui_forms::Label> coverage = std::dynamic_pointer_cast<gui_forms::Label>(
         (*window).find("file-manager-app.shell.workspace.selection.inspector.facts.preview.kind"));
-    require(coverage && (*coverage).text() == "Text excerpt · 64 KiB limit" &&
+    require(coverage && (*coverage).text.read() == "Text excerpt · 64 KiB limit" &&
                 (*coverage).effectively_visible() &&
                 (*coverage).absolute_bounds().y >= (*text).absolute_bounds().bottom(),
         "byte-limit disclosure must remain visible outside the elided preview body");
-    require((*text).text().find("preview limited") == std::string::npos,
+    require((*text).text.read().find("preview limited") == std::string::npos,
         "preview body must not mix synthetic truncation messages with file contents");
-    require((*text).font().role == gui_forms::FontRole::monospace,
+    require((*text).resolved_font().role == gui_forms::FontRole::monospace,
         "the selected text excerpt must use the declared monospace font role");
-    const std::size_t ordinary_lines = (*text).maximum_lines();
+    const std::size_t ordinary_lines = (*text).maximum_lines.read();
     require(ordinary_lines > 1U && ordinary_lines <= 32U, "visible text must have a finite viewport line budget");
     const gui_forms::PresentationSettings original_presentation = (*window).presentation_settings();
     gui_forms::PresentationSettings larger_text = original_presentation;
@@ -1983,29 +1993,29 @@ void test_selected_file_previews_reach_visible_layout() {
     (*window).set_presentation_settings(larger_text);
     (*window).perform_layout();
     require_preview_uses_surface(*text, *preview_surface);
-    require((*text).maximum_lines() >= 1U && (*text).maximum_lines() < ordinary_lines &&
-        (*text).font().size == 13.0 && (*text).effective_text_scale() == 2.0,
+    require((*text).maximum_lines.read() >= 1U && (*text).maximum_lines.read() < ordinary_lines &&
+        (*text).resolved_font().size == 13.0 && (*text).effective_text_scale() == 2.0,
         "larger text must reduce the bounded row budget without shrinking the authored font");
     ImageRecordingPainter scaled_text_painter{};
     const gui_forms::Rect scaled_text_bounds = (*text).committed_arranged_bounds();
     (*text).on_paint(scaled_text_painter, {0.0, 0.0, scaled_text_bounds.width, scaled_text_bounds.height});
-    require(scaled_text_painter.text_runs > 0U && scaled_text_painter.text_runs <= (*text).maximum_lines(),
+    require(scaled_text_painter.text_runs > 0U && scaled_text_painter.text_runs <= (*text).maximum_lines.read(),
         "scaled long UTF-8 content must retain bounded paint work");
     (*window).set_presentation_settings(original_presentation);
     (*window).perform_layout();
-    require((*text).maximum_lines() == ordinary_lines, "restoring text scale must restore the row budget");
+    require((*text).maximum_lines.read() == ordinary_lines, "restoring text scale must restore the row budget");
 
     const std::shared_ptr<gui_forms::SplitContainer> inspector_split =
         std::dynamic_pointer_cast<gui_forms::SplitContainer>((*window).find("file-manager-app.shell.workspace.selection"));
     require(inspector_split != nullptr, "preview must belong to the resizable inspector");
-    const double original_distance = (*inspector_split).splitter_distance();
-    (*inspector_split).set_splitter_distance(original_distance - 100.0);
+    const double original_distance = (*inspector_split).splitter_distance.read();
+    (*inspector_split).splitter_distance = original_distance - 100.0;
     (*window).perform_layout();
     require_preview_uses_surface(*text, *preview_surface);
     require((*text).committed_arranged_bounds().width > text_bounds.width + 50.0 &&
-        (*objects).selected_id() == text_id,
+        (*objects).selected_id.read() == text_id,
         "widening the inspector must widen the text body without changing selection");
-    (*inspector_split).set_splitter_distance(original_distance);
+    (*inspector_split).splitter_distance = original_distance;
     (*window).perform_layout();
     const std::filesystem::path refreshed_path = fixture.root() / "root.txt";
     const file_manager::ObjectIdentity before_refresh = file_manager::observe_identity(refreshed_path);
@@ -2024,14 +2034,14 @@ void test_selected_file_previews_reach_visible_layout() {
         const gui_forms::Label& coverage;
         std::string_view expected{};
         bool operator()() const {
-            const bool ready = text.visible() && text.text() == expected &&
-                coverage.text() == "Text excerpt · UTF-8";
+            const bool ready = text.visible.read() && text.text.read() == expected &&
+                coverage.text.read() == "Text excerpt · UTF-8";
             return ready;
         }
     };
     require_eventually(*application, RefreshedTextReady{*text, *coverage, refreshed_text},
         "same-identity refresh must replace preview bytes and retire the old truncation notice");
-    require((*objects).selected_id() == text_id,
+    require((*objects).selected_id.read() == text_id,
         "refresh must preserve selection while replacing its preview revision");
     // Prime retained chunks while text is selected, as the native host does.
     // A first paint only after PNG completion would miss stale replay state.
@@ -2041,7 +2051,7 @@ void test_selected_file_previews_reach_visible_layout() {
     const bool image_selected = (*window).perform_semantic_action(image_id, gui_forms::SemanticAction::select);
     require(image_selected, "image must be selected through the public user action");
     require_eventually(*application, ImagePreviewReady{*picture}, "selected PNG must enter the application image registry");
-    require((*coverage).text() == "Image · bounded PNG preview",
+    require((*coverage).text.read() == "Image · bounded PNG preview",
         "changing selection must retire the previous text coverage notice");
     (*window).perform_layout();
     const gui_forms::Rect image_bounds = (*picture).image_bounds();
@@ -2062,7 +2072,7 @@ void test_selected_file_previews_reach_visible_layout() {
     (*picture).on_paint(painter, {0.0, 0.0, picture_bounds.width, picture_bounds.height});
     require(painter.images == 1U, "selected PNG must issue an image draw");
     ImageRecordingPainter whole_window_painter{};
-    whole_window_painter.tracked_image = (*picture).image();
+    whole_window_painter.tracked_image = (*picture).image.read();
     whole_window_painter.tracked_surface_color = gui_forms::Color::rgba(29, 42, 55);
     whole_window_painter.tracked_surface_size = {surface_absolute.width, surface_absolute.height};
     static_cast<void>((*window).paint(whole_window_painter));
@@ -2081,13 +2091,13 @@ void test_selected_file_previews_reach_visible_layout() {
     const std::array<ImageShape, 2U> shapes{{{2U, 4U}, {4U, 2U}}};
     std::array<std::byte, 32U> pixels{};
     pixels.fill(std::byte{255U});
-    const gui_forms::ImageId selected_image = (*picture).image();
+    const gui_forms::ImageId selected_image = (*picture).image.read();
     for (const ImageShape shape : shapes) {
         const std::uint64_t row_bytes = static_cast<std::uint64_t>(shape.width) * 4U;
         const gui_forms::ImageLoadResult loaded = (*window).load_bgra32_premultiplied(
             shape.width, shape.height, row_bytes, pixels);
         require(static_cast<bool>(loaded), "aspect fixture must register its eight opaque pixels");
-        (*picture).set_image(loaded.image);
+        (*picture).image = loaded.image;
         const gui_forms::Rect drawn = (*picture).image_bounds();
         const double expected_ratio = static_cast<double>(shape.width) / static_cast<double>(shape.height);
         const double actual_ratio = drawn.width / drawn.height;
@@ -2096,7 +2106,7 @@ void test_selected_file_previews_reach_visible_layout() {
             (std::abs(drawn.width - picture_bounds.width) < 0.000001 ||
              std::abs(drawn.height - picture_bounds.height) < 0.000001),
             "portrait and landscape images must fill one content axis without distortion");
-        (*picture).set_image(selected_image);
+        (*picture).image = selected_image;
         const bool removed = (*window).remove_image(loaded.image);
         require(removed, "temporary aspect fixture must release its registry ownership");
     }
@@ -2120,11 +2130,11 @@ void test_selected_file_previews_reach_visible_layout() {
     const std::shared_ptr<gui_forms::PropertyList> properties = std::dynamic_pointer_cast<gui_forms::PropertyList>(
         (*window).find("fm.selection.properties"));
     require(toggle && properties, "preview must expose an ordinary expansion control in the single scroll owner");
-    const double expanded_height = (*properties).header_height();
+    const double expanded_height = (*properties).header_height.read();
     (*window).resize({1340.0, 500.0});
     (*window).perform_layout();
-    const double compact_height = (*properties).header_height();
-    require(!(*picture).effectively_visible() && compact_height < expanded_height && (*toggle).enabled(),
+    const double compact_height = (*properties).header_height.read();
+    require(!(*picture).effectively_visible() && compact_height < expanded_height && (*toggle).enabled.read(),
         "short-window collapse must release header space and leave expansion available");
     require((*toggle).effectively_visible(), "short-window preview expansion control must remain visible");
     const gui_forms::Rect toggle_bounds = (*toggle).committed_arranged_bounds();
@@ -2133,14 +2143,14 @@ void test_selected_file_previews_reach_visible_layout() {
     const bool expanded = (*window).perform_semantic_action(toggle_id, gui_forms::SemanticAction::press);
     require(expanded, "short-window preview expansion must accept a user action");
     (*window).perform_layout();
-    require((*picture).effectively_visible() && (*properties).header_height() == expanded_height &&
-        (*objects).selected_id() == image_id,
+    require((*picture).effectively_visible() && (*properties).header_height.read() == expanded_height &&
+        (*objects).selected_id.read() == image_id,
         "manual expansion must restore the existing preview without changing selection");
     const bool collapsed = (*window).perform_semantic_action(toggle_id, gui_forms::SemanticAction::press);
     require(collapsed, "preview collapse must accept a user action");
     (*window).resize({1340.0, 850.0});
     (*window).perform_layout();
-    require(!(*picture).effectively_visible() && (*properties).header_height() == compact_height,
+    require(!(*picture).effectively_visible() && (*properties).header_height.read() == compact_height,
         "an explicit collapsed preference must survive later resize");
     const std::string unsupported_id = object_id(*objects, "unsupported.bin");
     const bool unsupported_selected = (*window).perform_semantic_action(unsupported_id, gui_forms::SemanticAction::select);
@@ -2149,7 +2159,7 @@ void test_selected_file_previews_reach_visible_layout() {
     require(explanation_expanded, "unavailable preview explanation must be expandable");
     require_eventually(*application, UnavailablePreviewReady{*text}, "unsupported format must explain its limitation after expansion");
     (*window).perform_layout();
-    require((*text).effectively_visible() && !(*picture).visible(),
+    require((*text).effectively_visible() && !(*picture).visible.read(),
         "an unavailable preview must display its explanation without retaining the previous file image");
     require_preview_uses_surface(*text, *preview_surface);
     std::cout << "preview layout: text=" << text_bounds.width << 'x' << text_bounds.height
@@ -2205,11 +2215,11 @@ void test_application_command_surfaces_and_house_mark() {
     require(objects != nullptr, "application object field must exist");
     const std::shared_ptr<gui_forms::TreeView> tree =
         std::dynamic_pointer_cast<gui_forms::TreeView>((*window).find("fm.navigation.tree"));
-    require((*objects).icon_cell_size() == gui_forms::Size{104.0, 86.0} &&
-                (*objects).image_list() &&
-                (*(*objects).image_list()).image_size() == gui_forms::Size{42.0, 42.0} && tree &&
-                (*tree).image_list() &&
-                (*(*tree).image_list()).image_size() == gui_forms::Size{17.0, 17.0},
+    require((*objects).icon_cell_size.read() == gui_forms::Size{104.0, 86.0} &&
+                (*objects).image_list.read() &&
+                (*(*objects).image_list.read()).image_size() == gui_forms::Size{42.0, 42.0} && tree &&
+                (*tree).image_list.read() &&
+                (*(*tree).image_list.read()).image_size() == gui_forms::Size{17.0, 17.0},
             "File Manager must supply the exact compact object and tree art geometry");
     const gui_forms::Control::Ptr selection_group =
         (*window).find("file-manager-app.shell.commands.selection-group");
@@ -2245,10 +2255,10 @@ void test_application_command_surfaces_and_house_mark() {
         std::dynamic_pointer_cast<gui_forms::Button>(
             (*window).find("file-manager-app.shell.commands.arrange-group.actions.settings"));
     require(command_shelf && selection_actions && arrange_actions && selection_group &&
-                arrange_group && (*selection_group).visible() && (*arrange_group).visible() &&
-                selection_caption && (*selection_caption).text() == "SELECTION" &&
-                arrange_caption && (*arrange_caption).text() == "ARRANGE & INSPECT" && more &&
-                (*more).visible() && (*more).layout_collapsed() && !(*more).effectively_visible() &&
+                arrange_group && (*selection_group).visible.read() && (*arrange_group).visible.read() &&
+                selection_caption && (*selection_caption).text.read() == "SELECTION" &&
+                arrange_caption && (*arrange_caption).text.read() == "ARRANGE & INSPECT" && more &&
+                (*more).visible.read() && (*more).layout_collapsed() && !(*more).effectively_visible() &&
                 view_button && sort_button && move_copy_button && delete_button &&
                 properties_button,
             "ordinary shelf must retain two labelled groups and three real drop-down commands");
@@ -2266,8 +2276,8 @@ void test_application_command_surfaces_and_house_mark() {
         require(image_list && (*image_list).image_size() == gui_forms::Size{28.0, 28.0} &&
                     normal.material.fills.size() == 1U &&
                     normal.material.fills.front().kind == gui_forms::MaterialFillKind::solid &&
-                    normal.material.fills.front().color.alpha == 0U && normal.material.border &&
-                    (*normal.material.border).color.alpha == 0U &&
+                    normal.material.fills.front().color.alpha == 0U && normal.material.border.present() &&
+                    (*normal.material.border.value()).color.alpha == 0U &&
                     (*recipes).resolve(gui_forms::ControlSurfaceState::normal) !=
                         (*recipes).resolve(gui_forms::ControlSurfaceState::hot) &&
                     (*recipes).resolve(gui_forms::ControlSurfaceState::hot) !=
@@ -2314,7 +2324,7 @@ void test_application_command_surfaces_and_house_mark() {
     }
     std::shared_ptr<gui_forms::MenuStrip> application_menu =
         std::dynamic_pointer_cast<gui_forms::MenuStrip>((*window).find("fm.application.menu"));
-    require(application_menu && (*application_menu).selected_item_id() == "fm.menu.home",
+    require(application_menu && (*application_menu).selected_item_id.read() == "fm.menu.home",
             "Home command category must remain selected above the permanent shelf");
     std::vector<gui_forms::SemanticNode> menu_semantics =
         (*application_menu).semantic_virtual_children();
@@ -2357,21 +2367,21 @@ void test_application_command_surfaces_and_house_mark() {
         require(key_handled, diagnostic);
     }
     const std::string expected_initial_view =
-        (*objects).view_mode() == gui_forms::ObjectViewMode::details ? "Details" : "Small icons";
+        (*objects).view_mode.read() == gui_forms::ObjectViewMode::details ? "Details" : "Small icons";
     const std::shared_ptr<gui_forms::Command> icons_command =
         file_manager::ApplicationInteractionProbe::command(*application, "view.small-icons");
     const std::shared_ptr<gui_forms::Command> details_command =
         file_manager::ApplicationInteractionProbe::command(*application, "view.details");
-    if ((*view_button).text() != "View" ||
-        (*view_button).accessible_description().find(expected_initial_view) == std::string::npos ||
+    if ((*view_button).text.read() != "View" ||
+        (*view_button).accessible_description.read().find(expected_initial_view) == std::string::npos ||
         !icons_command || !details_command ||
         (*icons_command).state().checked !=
-            ((*objects).view_mode() == gui_forms::ObjectViewMode::icons) ||
+            ((*objects).view_mode.read() == gui_forms::ObjectViewMode::icons) ||
         (*details_command).state().checked !=
-            ((*objects).view_mode() == gui_forms::ObjectViewMode::details)) {
+            ((*objects).view_mode.read() == gui_forms::ObjectViewMode::details)) {
         throw std::runtime_error("permanent View shelf truth mismatch: text=\"" +
-                                 std::string((*view_button).text()) + "\" description=\"" +
-                                 std::string((*view_button).accessible_description()) +
+                                 std::string((*view_button).text.read()) + "\" description=\"" +
+                                 std::string((*view_button).accessible_description.read()) +
                                  "\" object-mode=" + expected_initial_view);
     }
     {
@@ -2414,7 +2424,7 @@ void test_application_command_surfaces_and_house_mark() {
         const bool semantic_action_handled = (*window).perform_semantic_action(
             "fm.shelf.view.popup.row.small-icons", gui_forms::SemanticAction::press);
         require(semantic_action_handled, diagnostic);
-        require((*objects).view_mode() == gui_forms::ObjectViewMode::icons &&
+        require((*objects).view_mode.read() == gui_forms::ObjectViewMode::icons &&
                     !(*view_button).drop_down_open(),
                 diagnostic);
     }
@@ -2434,9 +2444,9 @@ void test_application_command_surfaces_and_house_mark() {
         const bool semantic_action_handled_2 = (*window).perform_semantic_action(
             "fm.shelf.view.popup.row.details", gui_forms::SemanticAction::press);
         require(semantic_action_handled_2, diagnostic);
-        require((*objects).view_mode() == gui_forms::ObjectViewMode::details &&
-                    (*view_button).text() == "View" &&
-                    (*view_button).accessible_description().find("Details") != std::string::npos,
+        require((*objects).view_mode.read() == gui_forms::ObjectViewMode::details &&
+                    (*view_button).text.read() == "View" &&
+                    (*view_button).accessible_description.read().find("Details") != std::string::npos,
                 diagnostic);
     }
 
@@ -2448,7 +2458,7 @@ void test_application_command_surfaces_and_house_mark() {
             "fm.shelf.sort.popup.row.kind", gui_forms::SemanticAction::press);
         require(semantic_action_handled, diagnostic);
     }
-    require((*sort_button).text() == "Sort: Type",
+    require((*sort_button).text.read() == "Sort: Type",
             "Sort command must publish its current retained state");
 
     {
@@ -2464,9 +2474,9 @@ void test_application_command_surfaces_and_house_mark() {
 
     (*window).resize({400.0, 850.0});
     (*window).perform_layout();
-    require((*selection_group).visible() && !(*selection_group).layout_collapsed() &&
-                (*arrange_group).visible() && (*arrange_group).layout_collapsed() &&
-                (*more).visible() && !(*more).layout_collapsed() && (*more).text() == "More" &&
+    require((*selection_group).visible.read() && !(*selection_group).layout_collapsed() &&
+                (*arrange_group).visible.read() && (*arrange_group).layout_collapsed() &&
+                (*more).visible.read() && !(*more).layout_collapsed() && (*more).text.read() == "More" &&
                 (*selection_caption).effectively_visible() &&
                 !(*arrange_caption).effectively_visible(),
             "medium shelf must retain Selection and collapse lower-priority Arrange into More");
@@ -2491,9 +2501,9 @@ void test_application_command_surfaces_and_house_mark() {
 
     (*window).resize({220.0, 850.0});
     (*window).perform_layout();
-    require((*selection_group).visible() && (*selection_group).layout_collapsed() &&
-                (*arrange_group).visible() && (*arrange_group).layout_collapsed() &&
-                (*more).visible() && !(*more).layout_collapsed() && (*more).text() == "More",
+    require((*selection_group).visible.read() && (*selection_group).layout_collapsed() &&
+                (*arrange_group).visible.read() && (*arrange_group).layout_collapsed() &&
+                (*more).visible.read() && !(*more).layout_collapsed() && (*more).text.read() == "More",
             "narrow shelf must collapse both command groups into the authored More menu");
     {
         const std::string diagnostic =
@@ -2528,12 +2538,12 @@ void test_application_command_surfaces_and_house_mark() {
 
     (*window).resize({1340.0, 850.0});
     (*window).perform_layout();
-    require((*selection_group).visible() && !(*selection_group).layout_collapsed() &&
-                (*arrange_group).visible() && !(*arrange_group).layout_collapsed() &&
+    require((*selection_group).visible.read() && !(*selection_group).layout_collapsed() &&
+                (*arrange_group).visible.read() && !(*arrange_group).layout_collapsed() &&
                 (*selection_caption).effectively_visible() &&
-                (*arrange_caption).effectively_visible() && (*more).visible() &&
+                (*arrange_caption).effectively_visible() && (*more).visible.read() &&
                 (*more).layout_collapsed() && !(*more).effectively_visible() &&
-                (*sort_button).text() == "Sort: Type" &&
+                (*sort_button).text.read() == "Sort: Type" &&
                 (*selection_group).committed_arranged_bounds().width >= 176.0 &&
                 (*arrange_group).committed_arranged_bounds().width >= 306.0 &&
                 (*move_copy_button).committed_arranged_bounds().height == 48.0 &&
@@ -2556,14 +2566,14 @@ void test_application_command_surfaces_and_house_mark() {
         require(semantic_action_handled_2, diagnostic);
     }
     const gui_forms::Control::Ptr settings = (*window).find("file-manager-app.shell.settings");
-    require(settings && (*settings).visible(),
+    require(settings && (*settings).visible.read(),
             "Settings command must replace the file surface visibly");
     {
         const std::string diagnostic = "Back to files must restore the file surface";
         const bool semantic_action_handled = (*window).perform_semantic_action(
             "file-manager-app.shell.settings.actions.back", gui_forms::SemanticAction::press);
         require(semantic_action_handled, diagnostic);
-        require(!(*settings).visible(), diagnostic);
+        require(!(*settings).visible.read(), diagnostic);
     }
 
     (*application).stop();
@@ -2703,9 +2713,9 @@ void test_application_command_truth_across_files_search_and_settings() {
     }
 
     require((*status_ready)
-                    .text()
+                    .text.read()
                     .starts_with(std::to_string((*objects).items().size()) + " selected") &&
-                (*status_summary).text().starts_with(file_manager::path_utf8(tree_fixture.root())),
+                (*status_summary).text.read().starts_with(file_manager::path_utf8(tree_fixture.root())),
             "ordinary selection status must count objects and retain the exact current folder");
     {
         const std::string diagnostic =
@@ -2713,11 +2723,11 @@ void test_application_command_truth_across_files_search_and_settings() {
         const bool key_handled = (*window).dispatch_key(
             {gui_forms::KeyAction::down, gui_forms::PhysicalKey::l, primary});
         require(key_handled, diagnostic);
-        require((*window).focused_control() == path_editor && (*path_editor).visible() &&
-                    (*path_editor).text() == file_manager::path_utf8(tree_fixture.root()),
+        require((*window).focused_control() == path_editor && (*path_editor).visible.read() &&
+                    (*path_editor).text.read() == file_manager::path_utf8(tree_fixture.root()),
                 diagnostic);
     }
-    (*path_editor).set_text("unfinished folder draft");
+    (*path_editor).text = "unfinished folder draft";
     {
         const std::string diagnostic =
             "repeating primary-modifier+L must select the existing draft without replacing it";
@@ -2729,7 +2739,7 @@ void test_application_command_truth_across_files_search_and_settings() {
     const bool draft_refresh_handled =
         (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::f5});
     static_cast<void>(draft_refresh_handled);
-    require((*path_editor).text() == "unfinished folder draft" && (*path_editor).visible(),
+    require((*path_editor).text.read() == "unfinished folder draft" && (*path_editor).visible.read(),
             "F5 must preserve an active path draft");
     const std::uint64_t before_refresh =
         file_manager::ApplicationInteractionProbe::applied_generation(*application);
@@ -2767,7 +2777,7 @@ void test_application_command_truth_across_files_search_and_settings() {
         const bool semantic_action_handled =
             (*window).perform_semantic_action(root_file, gui_forms::SemanticAction::select);
         require(semantic_action_handled, diagnostic);
-        require((*status_ready).text() == "1 selected · " +
+        require((*status_ready).text.read() == "1 selected · " +
                                               file_manager::format_bytes(std::filesystem::file_size(
                                                   tree_fixture.root() / "root.txt")) +
                                               " in files" &&
@@ -2778,8 +2788,8 @@ void test_application_command_truth_across_files_search_and_settings() {
         const bool key_handled =
             (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::f2});
         require(key_handled, diagnostic);
-        require((*rename).visible() && (*window).focused_control() == rename, diagnostic);
-        require((*rename).text() == "root.txt" && (*rename).selected_text() == "root",
+        require((*rename).visible.read() && (*window).focused_control() == rename, diagnostic);
+        require((*rename).text.read() == "root.txt" && (*rename).selected_text() == "root",
                 "F2 must reveal the extension but initially select only the basename");
     }
     std::shared_ptr<gui_forms::TextBox> expected_sha =
@@ -2787,12 +2797,12 @@ void test_application_command_truth_across_files_search_and_settings() {
             selection_properties ? (*selection_properties).editor("fm.property.expected-sha256")
                                  : nullptr);
     require(selection_properties && expected_sha &&
-                (*expected_sha).parent() == selection_properties && (*expected_sha).visible() &&
-                (*expected_sha).enabled() && (*expected_sha).maximum_length() == 64U,
+                (*expected_sha).parent() == selection_properties && (*expected_sha).visible.read() &&
+                (*expected_sha).enabled.read() && (*expected_sha).maximum_length.read() == 64U,
             "one selected regular file must expose one bounded expected SHA-256 editor owned by "
             "the live PropertyList");
-    (*expected_sha).set_text(std::string(64U, 'a'));
-    require((*expected_sha).text() == std::string(64U, 'a'),
+    (*expected_sha).text = std::string(64U, 'a');
+    require((*expected_sha).text.read() == std::string(64U, 'a'),
             "expected SHA-256 editor must retain an exact comparison value for the selected "
             "regular file");
     {
@@ -2810,7 +2820,7 @@ void test_application_command_truth_across_files_search_and_settings() {
         const bool key_handled =
             (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::escape});
         require(key_handled, diagnostic);
-        require(!(*rename).visible(), diagnostic);
+        require(!(*rename).visible.read(), diagnostic);
     }
 
     {
@@ -2846,7 +2856,7 @@ void test_application_command_truth_across_files_search_and_settings() {
         require(semantic_action_handled, diagnostic);
         require(!command_trace.empty() && command_trace.back().command_id == "commands.copy-path" &&
                     command_trace.back().source_id == "fm.context.object.popup.row.copy-path" &&
-                    (*status_ready).text() == "Clipboard unavailable",
+                    (*status_ready).text.read() == "Clipboard unavailable",
                 diagnostic);
     }
     {
@@ -2859,7 +2869,7 @@ void test_application_command_truth_across_files_search_and_settings() {
             "fm.context.object.popup.row.properties", gui_forms::SemanticAction::press);
         require(semantic_action_handled_2, diagnostic);
         require((*window).focused_control() == selection_properties &&
-                    (*status_ready).text() == "Selection and Properties active",
+                    (*status_ready).text.read() == "Selection and Properties active",
                 diagnostic);
     }
     {
@@ -2871,7 +2881,7 @@ void test_application_command_truth_across_files_search_and_settings() {
         const bool semantic_action_handled_2 = (*window).perform_semantic_action(
             "fm.context.object.popup.row.copy", gui_forms::SemanticAction::press);
         require(semantic_action_handled_2, diagnostic);
-        require((*status_ready).text() == "Copy captured · root.txt", diagnostic);
+        require((*status_ready).text.read() == "Copy captured · root.txt", diagnostic);
     }
     {
         const std::string diagnostic =
@@ -2882,7 +2892,7 @@ void test_application_command_truth_across_files_search_and_settings() {
         const bool semantic_action_handled_2 = (*window).perform_semantic_action(
             "fm.context.object.popup.row.move", gui_forms::SemanticAction::press);
         require(semantic_action_handled_2, diagnostic);
-        require((*status_ready).text() == "Move captured · root.txt", diagnostic);
+        require((*status_ready).text.read() == "Move captured · root.txt", diagnostic);
     }
     {
         const std::string diagnostic =
@@ -2893,13 +2903,13 @@ void test_application_command_truth_across_files_search_and_settings() {
         const bool semantic_action_handled_2 = (*window).perform_semantic_action(
             "fm.context.object.popup.row.rename", gui_forms::SemanticAction::press);
         require(semantic_action_handled_2, diagnostic);
-        require((*rename).visible() && (*window).focused_control() == rename &&
-                    (*rename).text() == "root.txt",
+        require((*rename).visible.read() && (*window).focused_control() == rename &&
+                    (*rename).text.read() == "root.txt",
                 diagnostic);
         const bool key_handled =
             (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::escape});
         require(key_handled, diagnostic);
-        require(!(*rename).visible(), diagnostic);
+        require(!(*rename).visible.read(), diagnostic);
     }
     {
         const std::string diagnostic =
@@ -2910,7 +2920,7 @@ void test_application_command_truth_across_files_search_and_settings() {
         const bool semantic_action_handled_2 = (*window).perform_semantic_action(
             "fm.context.object.popup.row.delete", gui_forms::SemanticAction::press);
         require(semantic_action_handled_2, diagnostic);
-        require((*status_ready).text() == "Delete armed · press Delete again for root.txt",
+        require((*status_ready).text.read() == "Delete armed · press Delete again for root.txt",
                 diagnostic);
     }
     {
@@ -2922,7 +2932,7 @@ void test_application_command_truth_across_files_search_and_settings() {
         const bool semantic_action_handled_2 = (*window).perform_semantic_action(
             "fm.context.object.popup.row.copy", gui_forms::SemanticAction::press);
         require(semantic_action_handled_2, diagnostic);
-        require((*status_ready).text() == "Copy captured · root.txt" &&
+        require((*status_ready).text.read() == "Copy captured · root.txt" &&
                     std::filesystem::exists(tree_fixture.root() / "root.txt"),
                 diagnostic);
     }
@@ -2944,8 +2954,8 @@ void test_application_command_truth_across_files_search_and_settings() {
         const std::shared_ptr<gui_forms::Label>& status_summary;
         bool operator()() const {
 
-            const bool ready = (*status_ready).text().starts_with("SHA-256 complete") &&
-                               (*status_summary).text() == "expected digest did not match";
+            const bool ready = (*status_ready).text.read().starts_with("SHA-256 complete") &&
+                               (*status_summary).text.read() == "expected digest did not match";
             return ready;
         }
     };
@@ -3005,7 +3015,7 @@ void test_application_command_truth_across_files_search_and_settings() {
         require(focus_requested, diagnostic);
         const bool key_handled = (*window).dispatch_key({gui_forms::KeyAction::down, delete_key});
         require(key_handled, diagnostic);
-        require((*status_ready).text().starts_with("Delete armed"), diagnostic);
+        require((*status_ready).text.read().starts_with("Delete armed"), diagnostic);
     }
 
     {
@@ -3022,7 +3032,7 @@ void test_application_command_truth_across_files_search_and_settings() {
         require(semantic_action_handled_3, diagnostic);
     }
     (*objects).clear_selection();
-    require((*objects).selected_ids().empty() && !(*move_copy_button).enabled(),
+    require((*objects).selected_ids().empty() && !(*move_copy_button).enabled.read(),
             "staged Paste must not enable the Paste-free Move/Copy dropdown when no object is "
             "selected");
     (*window).resize({220.0, 850.0});
@@ -3074,17 +3084,17 @@ void test_application_command_truth_across_files_search_and_settings() {
         const bool semantic_action_handled =
             (*window).perform_semantic_action(root_file, gui_forms::SemanticAction::select);
         require(semantic_action_handled, diagnostic);
-        require((*expected_sha).enabled(), diagnostic);
+        require((*expected_sha).enabled.read(), diagnostic);
     }
-    (*expected_sha).set_text(std::string(64U, 'a'));
+    (*expected_sha).text = std::string(64U, 'a');
     {
         const std::string diagnostic =
             "expected SHA-256 input must not carry from one filesystem object to a selected folder";
-        require((*expected_sha).text() == std::string(64U, 'a'), diagnostic);
+        require((*expected_sha).text.read() == std::string(64U, 'a'), diagnostic);
         const bool semantic_action_handled =
             (*window).perform_semantic_action(documents, gui_forms::SemanticAction::select);
         require(semantic_action_handled, diagnostic);
-        require((*expected_sha).text().empty() && !(*expected_sha).enabled(), diagnostic);
+        require((*expected_sha).text.read().empty() && !(*expected_sha).enabled.read(), diagnostic);
     }
     const file_manager::DirectoryEntry directory_terminal_target =
         file_manager::ApplicationInteractionProbe::terminal_target(*application);
@@ -3289,8 +3299,8 @@ void test_application_command_truth_across_files_search_and_settings() {
         file_manager::ApplicationInteractionProbe::show_search_results(
             *application, "root",
             {{"root.txt", tree_fixture.root() / "root.txt", "file", 5U, false}});
-    require((*correspondence).visible() && !(*objects).visible() && !(*view_button).enabled() &&
-                !(*sort_button).enabled(),
+    require((*correspondence).visible.read() && !(*objects).visible.read() && !(*view_button).enabled.read() &&
+                !(*sort_button).enabled.read(),
             "correspondence search must disable permanent folder-only View and Sort controls");
     require_unique_semantic_ids(*window);
     (*window).perform_layout();
@@ -3302,8 +3312,8 @@ void test_application_command_truth_across_files_search_and_settings() {
         const bool semantic_action_handled = (*window).perform_semantic_action(
             correspondence_result, gui_forms::SemanticAction::select);
         require(semantic_action_handled, diagnostic);
-        require((*correspondence).selected_id() == correspondence_result &&
-                    (*objects).selected_id() == correspondence_result,
+        require((*correspondence).selected_id.read() == correspondence_result &&
+                    (*objects).selected_id.read() == correspondence_result,
                 diagnostic);
     }
     const gui_forms::Rect correspondence_bounds = (*correspondence).absolute_bounds();
@@ -3325,13 +3335,13 @@ void test_application_command_truth_across_files_search_and_settings() {
     const bool has_properties =
         (*window).find("fm.context.background.popup.row.properties") != nullptr;
     const bool has_open = (*window).find("fm.context.background.popup.row.open") != nullptr;
-    if (!background_down || !background_up || !(*correspondence).selected_id().empty() ||
+    if (!background_down || !background_up || !(*correspondence).selected_id.read().empty() ||
         !(*objects).selected_ids().empty() || !has_new_folder || !has_properties || has_open) {
         throw std::runtime_error(
             "empty search background context mismatch: down=" + std::to_string(background_down) +
             " up=" + std::to_string(background_up) +
-            " correspondence-selection=" + std::string((*correspondence).selected_id()) +
-            " object-selection=" + std::string((*objects).selected_id()) +
+            " correspondence-selection=" + std::string((*correspondence).selected_id.read()) +
+            " object-selection=" + std::string((*objects).selected_id.read()) +
             " new-folder=" + std::to_string(has_new_folder) +
             " properties=" + std::to_string(has_properties) + " open=" + std::to_string(has_open) +
             " control=" + std::to_string(correspondence_bounds.x) + "," +
@@ -3396,7 +3406,7 @@ void test_application_command_truth_across_files_search_and_settings() {
                     file_manager::ApplicationInteractionProbe::search_showing(*application) &&
                     file_manager::ApplicationInteractionProbe::search_loading(*application) &&
                     file_manager::ApplicationInteractionProbe::filter(*application) == "root" &&
-                    (*search).text() == "root",
+                    (*search).text.read() == "root",
                 diagnostic);
     }
 
@@ -3451,7 +3461,7 @@ void test_application_command_truth_across_files_search_and_settings() {
         const std::shared_ptr<gui_forms::ObjectView>& objects;
         const std::shared_ptr<gui_forms::CorrespondenceView>& correspondence;
         bool operator()() const {
-            const bool ready = (*objects).visible() && !(*correspondence).visible() &&
+            const bool ready = (*objects).visible.read() && !(*correspondence).visible.read() &&
                                has_object_named(*objects, "root.txt");
             return ready;
         }
@@ -3489,11 +3499,11 @@ void test_application_command_truth_across_files_search_and_settings() {
     const bool about_invoked = (*window).perform_semantic_action(
         "fm.application.menu.menu.popup.row.help.about", gui_forms::SemanticAction::press);
     require(help_opened && about_invoked &&
-                (*status_ready).text() == "File Manager · " FILE_MANAGER_VERSION &&
-                (*status_summary).text() == "local filesystem authority · GUI.Forms + Web.Forms",
+                (*status_ready).text.read() == "File Manager · " FILE_MANAGER_VERSION &&
+                (*status_summary).text.read() == "local filesystem authority · GUI.Forms + Web.Forms",
             "Help About row must publish the exact build version and local authority even "
             "without a dialog backend; ready=" +
-                (*status_ready).text() + "; summary=" + (*status_summary).text() + "; help=" +
+                (*status_ready).text.read() + "; summary=" + (*status_summary).text.read() + "; help=" +
                 std::to_string(help_opened) + "; about=" + std::to_string(about_invoked));
     {
         const std::string diagnostic =
@@ -3534,18 +3544,18 @@ void test_criteria_virtual_folder_is_retained_exact_and_catalogue_only() {
     std::shared_ptr<gui_forms::Command> criteria_command =
         file_manager::ApplicationInteractionProbe::command(*application, "view.criteria");
     require(objects && rack && console && title && action_state && add && criteria_command &&
-                !(*console).visible(),
+                !(*console).visible.read(),
             "Criteria fixture must own one initially hidden retained console and command");
     require_eventually(*application, ObjectNamed{*objects, "root.txt"},
                        "Criteria fixture must begin from a real enumerated directory");
 
     file_manager::ApplicationInteractionProbe::enter_criteria(*application);
     (*window).perform_layout();
-    require((*console).visible() && (*objects).visible() && (*objects).items().empty() &&
+    require((*console).visible.read() && (*objects).visible.read() && (*objects).items().empty() &&
                 !has_object_named(*objects, "root.txt") && (*objects).selected_ids().empty() &&
                 !(*std::dynamic_pointer_cast<gui_forms::CorrespondenceView>(
                       (*window).find("fm.search.correspondence")))
-                     .visible() &&
+                     .visible.read() &&
                 (*criteria_command).state().checked && (*rack).modules().size() == 2U &&
                 (*rack).modules()[0].stable_id == "fm.criteria.kind" &&
                 (*rack).modules()[1].stable_id == "fm.criteria.modified" &&
@@ -3554,7 +3564,7 @@ void test_criteria_virtual_folder_is_retained_exact_and_catalogue_only() {
                 (*rack).field_editor("fm.criteria.kind", "value") &&
                 (*window).find("fm.criteria.kind.enable") &&
                 (*window).find("fm.criteria.kind.remove") &&
-                (*action_state).text() == "2 exact filters · catalogue only",
+                (*action_state).text.read() == "2 exact filters · catalogue only",
             "Criteria must clear the prior directory immediately and present a checked retained "
             "instrument rack above the ordinary ObjectView with field/operator/value/enable/remove "
             "controls");
@@ -3584,12 +3594,12 @@ void test_criteria_virtual_folder_is_retained_exact_and_catalogue_only() {
             (*rack).field_editor("fm.criteria.modified", "value"));
     require(static_cast<bool>(modified_value),
             "Modified criterion must own a retained text editor");
-    (*modified_value).set_text("2026-02-30");
+    (*modified_value).text = "2026-02-30";
     filters = file_manager::ApplicationInteractionProbe::criteria_filters(*application);
     require(!filters && (*rack).modules()[1].state == gui_forms::InstrumentModuleState::invalid &&
                 !(*rack).modules()[1].fields[2].validation_message.empty(),
             "invalid calendar input must fail locally and mark the retained module invalid");
-    (*modified_value).set_text("2026-01-01");
+    (*modified_value).text = "2026-01-01";
     {
         const std::string diagnostic = "Modified module must support retained enable state";
         const bool module_enabled = (*rack).set_module_enabled("fm.criteria.modified", false);
@@ -3603,12 +3613,12 @@ void test_criteria_virtual_folder_is_retained_exact_and_catalogue_only() {
     require(
         (*rack).modules().size() == 3U && (*rack).field_editor("fm.criteria.size", "field") &&
             (*rack).field_editor("fm.criteria.size", "operator") &&
-            (*rack).field_editor("fm.criteria.size", "value") && !(*add).enabled(),
+            (*rack).field_editor("fm.criteria.size", "value") && !(*add).enabled.read(),
         "bounded add action must create the third admitted Size module and then disable itself");
     file_manager::ApplicationInteractionProbe::remove_criteria_module(*application,
                                                                       "fm.criteria.kind");
     require((*rack).modules().size() == 2U && !(*rack).field_editor("fm.criteria.kind", "value") &&
-                (*add).enabled(),
+                (*add).enabled.read(),
             "remove must delete one retained module and reopen the bounded add action");
     file_manager::ApplicationInteractionProbe::add_criteria_module(*application);
     require(
@@ -3621,8 +3631,8 @@ void test_criteria_virtual_folder_is_retained_exact_and_catalogue_only() {
          {"Documents", tree_fixture.root() / "Documents", "file", 999U, false}});
     (*window).perform_layout();
     require(has_object_named(*objects, "root.txt") && has_object_named(*objects, "Documents") &&
-                (*objects).visible() &&
-                (*title).text().find("GENERATION 42") != std::string::npos &&
+                (*objects).visible.read() &&
+                (*title).text.read().find("GENERATION 42") != std::string::npos &&
                 (*console).committed_arranged_bounds().height > 90.0 &&
                 (*objects).committed_arranged_bounds().y >=
                     (*console).committed_arranged_bounds().height,
@@ -3673,7 +3683,7 @@ void test_criteria_virtual_folder_is_retained_exact_and_catalogue_only() {
         const std::shared_ptr<gui_forms::ObjectView>& objects;
         const gui_forms::Control::Ptr& console;
         bool operator()() const {
-            const bool ready = !(*console).visible() && has_object_named(*objects, "root.txt");
+            const bool ready = !(*console).visible.read() && has_object_named(*objects, "root.txt");
             return ready;
         }
     };
@@ -3749,9 +3759,9 @@ void test_settings_tabs_and_transaction_actions_are_truthful() {
     std::shared_ptr<gui_forms::Label> status = std::dynamic_pointer_cast<gui_forms::Label>(
         (*window).find("file-manager-app.shell.settings.actions.status"));
     require(general && appearance && applications && reset && cancel && apply && status &&
-                (*general).selected() && !(*appearance).selected() && !(*applications).selected() &&
-                !(*reset).enabled() &&
-                (*reset).accessible_description().find("no available") != std::string::npos,
+                (*general).selected.read() && !(*appearance).selected.read() && !(*applications).selected.read() &&
+                !(*reset).enabled.read() &&
+                (*reset).accessible_description.read().find("no available") != std::string::npos,
             "General must begin as the sole selected settings category and cannot reset "
             "deferred-only values");
     const std::optional<gui_forms::ControlStateRecipes> selected_recipes =
@@ -3768,10 +3778,10 @@ void test_settings_tabs_and_transaction_actions_are_truthful() {
         const bool semantic_action_handled = (*window).perform_semantic_action(
             (*appearance).stable_id().value(), gui_forms::SemanticAction::press);
         require(semantic_action_handled, diagnostic);
-        require(!(*general).selected() && (*appearance).selected() &&
+        require(!(*general).selected.read() && (*appearance).selected.read() &&
                     (*general).visual_recipes_override() == normal_recipes &&
                     (*appearance).visual_recipes_override() == selected_recipes &&
-                    (*reset).enabled(),
+                    (*reset).enabled.read(),
                 diagnostic);
     }
     std::shared_ptr<gui_forms::PropertyList> properties =
@@ -3780,16 +3790,16 @@ void test_settings_tabs_and_transaction_actions_are_truthful() {
     {
         const std::string diagnostic =
             "Reset page must act on the visible nondefault typed Appearance value";
-        require(properties && (*properties).value("appearance.density") == "compact", diagnostic);
+        require(properties && property_value(*properties, "appearance.density") == "compact", diagnostic);
         const bool semantic_action_handled = (*window).perform_semantic_action(
             (*reset).stable_id().value(), gui_forms::SemanticAction::press);
         require(semantic_action_handled, diagnostic);
     }
     properties = std::dynamic_pointer_cast<gui_forms::PropertyList>(
         (*window).find("fm.settings.properties"));
-    require(properties && (*properties).value("appearance.density") == "comfortable" &&
-                !(*reset).enabled() && (*cancel).enabled() && (*apply).enabled() &&
-                (*status).text() == "Page defaults staged · Apply commits them",
+    require(properties && property_value(*properties, "appearance.density") == "comfortable" &&
+                !(*reset).enabled.read() && (*cancel).enabled.read() && (*apply).enabled.read() &&
+                (*status).text.read() == "Page defaults staged · Apply commits them",
             "staged defaults must update the visible value and exact Apply/Cancel/Reset states");
     {
         const std::string diagnostic = "Cancel must discard the staged settings transaction";
@@ -3799,9 +3809,9 @@ void test_settings_tabs_and_transaction_actions_are_truthful() {
     }
     properties = std::dynamic_pointer_cast<gui_forms::PropertyList>(
         (*window).find("fm.settings.properties"));
-    require(properties && (*properties).value("appearance.density") == "compact" &&
-                (*reset).enabled() && !(*cancel).enabled() && !(*apply).enabled() &&
-                (*status).text() == "Pending changes cancelled",
+    require(properties && property_value(*properties, "appearance.density") == "compact" &&
+                (*reset).enabled.read() && !(*cancel).enabled.read() && !(*apply).enabled.read() &&
+                (*status).text.read() == "Pending changes cancelled",
             "Cancel must restore committed values and recompute every settings action");
 
     {
@@ -3810,14 +3820,14 @@ void test_settings_tabs_and_transaction_actions_are_truthful() {
         const bool semantic_action_handled = (*window).perform_semantic_action(
             (*applications).stable_id().value(), gui_forms::SemanticAction::press);
         require(semantic_action_handled, diagnostic);
-        require(!(*general).selected() && !(*appearance).selected() && (*applications).selected() &&
-                    !(*reset).enabled() &&
-                    (*reset).accessible_description().find("no available") != std::string::npos,
+        require(!(*general).selected.read() && !(*appearance).selected.read() && (*applications).selected.read() &&
+                    !(*reset).enabled.read() &&
+                    (*reset).accessible_description.read().find("no available") != std::string::npos,
                 diagnostic);
     }
     file_manager::ApplicationInteractionProbe::reset_settings_page(*application);
-    require((*status).text() == "Page values already match declared defaults" &&
-                !(*reset).enabled(),
+    require((*status).text.read() == "Page values already match declared defaults" &&
+                !(*reset).enabled.read(),
             "defensive no-op Reset must report that no defaults were staged");
 
     (*application).stop();
@@ -3878,13 +3888,13 @@ void test_rename_initial_selection_and_unchanged_name() {
         const bool selected = (*window).perform_semantic_action(id, gui_forms::SemanticAction::select);
         require(selected, "rename fixture must accept selection");
         const bool opened = (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::f2});
-        require(opened && (*rename).visible() && (*window).focused_control() == rename,
+        require(opened && (*rename).visible.read() && (*window).focused_control() == rename,
                 "F2 must focus the rename editor");
-        require((*rename).text() == item.name && (*rename).selected_text() == item.selection,
+        require((*rename).text.read() == item.name && (*rename).selected_text() == item.selection,
                 "rename must preserve visible suffixes and select the expected UTF-8 basename");
         const bool committed = (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::enter});
-        require(committed && !(*rename).visible() && (*window).focused_control() == objects &&
-                (*status).text() == "Name unchanged" &&
+        require(committed && !(*rename).visible.read() && (*window).focused_control() == objects &&
+                (*status).text.read() == "Name unchanged" &&
                 file_manager::observe_identity(path).same_revision(before),
                 "unchanged rename must close quietly, restore focus and preserve the object");
     }
@@ -3896,7 +3906,7 @@ void test_rename_initial_selection_and_unchanged_name() {
     const bool opened = (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::f2});
     require(selected && opened, "regular-file rename must reopen for keyboard editing");
     const bool typed = (*window).dispatch_text({"renamed"});
-    require(typed && (*rename).text() == "renamed.txt", "typing the basename must preserve the extension");
+    require(typed && (*rename).text.read() == "renamed.txt", "typing the basename must preserve the extension");
     const bool committed = (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::enter});
     require(committed, "edited rename must accept Enter");
     struct RenamedEntryReady final {
@@ -3908,7 +3918,7 @@ void test_rename_initial_selection_and_unchanged_name() {
     };
     require_eventually(*application, RenamedEntryReady{*objects}, "renamed item must appear in the refreshed folder");
     require(file_manager::observe_identity(renamed_path) == original_identity &&
-            !std::filesystem::exists(original_path) && (*objects).selected_id() == original_id,
+            !std::filesystem::exists(original_path) && (*objects).selected_id.read() == original_id,
             "keyboard rename must preserve identity, extension and selected object");
 }
 
@@ -3941,8 +3951,8 @@ void test_property_name_rename_is_protected_and_collision_safe() {
     }
     std::shared_ptr<gui_forms::TextBox> name_editor =
         std::dynamic_pointer_cast<gui_forms::TextBox>((*properties).editor("fm.property.name"));
-    require(name_editor && (*name_editor).enabled() &&
-                (*properties).value("fm.property.name") == "root.txt",
+    require(name_editor && (*name_editor).enabled.read() &&
+                property_value(*properties, "fm.property.name") == "root.txt",
             "Name property must be inset-editable in the protected scope");
 
     const std::shared_ptr<gui_forms::DropDownButton> move_copy_button =
@@ -4018,7 +4028,7 @@ void test_property_name_rename_is_protected_and_collision_safe() {
         bool operator()() const {
 
             const bool ready =
-                (*properties).value("fm.property.name") == "root.txt" &&
+                property_value(*properties, "fm.property.name") == "root.txt" &&
                 std::filesystem::exists(tree_fixture.root() / "root.txt") &&
                 !std::filesystem::exists(tree_fixture.root() / "Documents" / "root.txt");
             return ready;
@@ -4141,9 +4151,9 @@ void test_adaptive_layout_preserves_fields_commands_and_selection() {
                 require((*search_host).absolute_bounds().y >=
                             (*path_host).absolute_bounds().y + 30.0,
                         "medium viewport must stack distinct path and query fields");
-            require((*objects).selected_id() == selected,
+            require((*objects).selected_id.read() == selected,
                     "resize/DPI transitions must preserve exact selection");
-            require((*objects).font().size == 13.0 && (*menu).font().size == 13.0,
+            require((*objects).font.read().size == 13.0 && (*menu).font.read().size == 13.0,
                     "adaptation must not shrink readable fonts");
             if (size.height < 560)
                 require(!(*preview).effectively_visible(), "short inspector must compact preview");
@@ -4166,7 +4176,7 @@ void test_adaptive_layout_preserves_fields_commands_and_selection() {
     require_inside(search_host, {150, 150}, 28.0, "minimum search field");
     require((*window).focused_control() == search && !(*path_host).effectively_visible(),
             "minimum search uses its own retained field");
-    (*search).set_text("unsubmitted query draft");
+    (*search).text = "unsubmitted query draft";
     {
         const std::string diagnostic =
             "Ctrl/Command+L must return to exact location from minimum search";
@@ -4178,16 +4188,16 @@ void test_adaptive_layout_preserves_fields_commands_and_selection() {
     require_inside(path_host, {150, 150}, 28.0, "minimum path editor");
     require((*window).focused_control() == path && !(*search_host).effectively_visible(),
             "path and search remain distinct controls");
-    (*path).set_text("uncommitted location draft");
+    (*path).text = "uncommitted location draft";
     (*window).resize({540, 620});
     (*window).perform_layout();
-    require((*path).text() == "uncommitted location draft" && (*window).focused_control() == path,
+    require((*path).text.read() == "uncommitted location draft" && (*window).focused_control() == path,
             "reflow must preserve the path draft and focus");
     (*window).resize({1340, 850});
     (*window).perform_layout();
     require((*menu).items().size() == 7U && (*preview).effectively_visible() &&
-                (*objects).selected_id() == selected &&
-                (*search).text() == "unsubmitted query draft",
+                (*objects).selected_id.read() == selected &&
+                (*search).text.read() == "unsubmitted query draft",
             "wide restoration must recover menu geography, preview and exact selection");
 }
 
@@ -4250,9 +4260,9 @@ void test_installed_criteria_route_when_requested() {
     };
     require_eventually(*application, CatalogueResultsReady{objects, application},
                        "installed Criteria route must return real catalogue objects");
-    require((*command).state().checked && (*rack).visible() && (*objects).visible() &&
-                !(*correspondence).visible() &&
-                (*title).text().find("CATALOGUE GENERATION ") != std::string::npos,
+    require((*command).state().checked && (*rack).visible.read() && (*objects).visible.read() &&
+                !(*correspondence).visible.read() &&
+                (*title).text.read().find("CATALOGUE GENERATION ") != std::string::npos,
             "installed Criteria route must remain a generation-labelled ordinary ObjectView");
     const std::string first_file = (*objects).items().front().name;
     std::shared_ptr<gui_forms::ComboBox> kind_value =
@@ -4260,7 +4270,7 @@ void test_installed_criteria_route_when_requested() {
             (*rack).field_editor("fm.criteria.kind", "value"));
     require(kind_value && (*kind_value).selected_text() == "Files",
             "installed Criteria probe requires the production Kind editor in Files state");
-    (*kind_value).set_selected_index(1U);
+    (*kind_value).selected_index = stxlib::Optional<unsigned long>::of(1U);
     struct CatalogueFoldersReady final {
         const std::shared_ptr<gui_forms::ObjectView>& objects;
         const std::shared_ptr<file_manager::Application>& application;
@@ -4281,7 +4291,7 @@ void test_installed_criteria_route_when_requested() {
     std::shared_ptr<gui_forms::CheckBox> modified_enable =
         std::dynamic_pointer_cast<gui_forms::CheckBox>(
             (*window).find("fm.criteria.modified.enable"));
-    require(modified_enable && (*modified_enable).checked(),
+    require(modified_enable && (*modified_enable).checked.read(),
             "installed Criteria probe requires the production Modified enable control");
     const std::uint64_t generation_before_disable =
         file_manager::ApplicationInteractionProbe::search_generation(*application);
@@ -4297,7 +4307,7 @@ void test_installed_criteria_route_when_requested() {
             const std::vector<gui_forms::InstrumentModuleSpec>& modules = (*rack).modules();
             const gui_forms::InstrumentModuleSpec* modified = find_modified_module(modules);
             const bool ready =
-                !(*modified_enable).checked() && modified != nullptr && !(*modified).enabled &&
+                !(*modified_enable).checked.read() && modified != nullptr && !(*modified).enabled &&
                 (*modified).status_text == "disabled · no filter emitted" &&
                 file_manager::ApplicationInteractionProbe::search_generation(*application) >
                     generation_before_disable &&
@@ -4314,7 +4324,7 @@ void test_installed_criteria_route_when_requested() {
         std::dynamic_pointer_cast<gui_forms::Button>((*window).find("fm.criteria.modified.remove"));
     std::shared_ptr<gui_forms::Button> add_module =
         std::dynamic_pointer_cast<gui_forms::Button>((*window).find("fm.criteria.add"));
-    require(modified_remove && add_module && (*add_module).enabled(),
+    require(modified_remove && add_module && (*add_module).enabled.read(),
             "installed Criteria probe requires production remove and add controls");
     const std::uint64_t generation_before_remove =
         file_manager::ApplicationInteractionProbe::search_generation(*application);
@@ -4336,7 +4346,7 @@ void test_installed_criteria_route_when_requested() {
             const bool ready =
                 (*rack).modules().size() == 1U &&
                 (*rack).modules().front().stable_id == "fm.criteria.kind" &&
-                (*add_module).enabled() &&
+                (*add_module).enabled.read() &&
                 file_manager::ApplicationInteractionProbe::search_generation(*application) >
                     generation_before_remove &&
                 !file_manager::ApplicationInteractionProbe::criteria_loading(*application) &&
@@ -4387,7 +4397,7 @@ void test_installed_criteria_route_when_requested() {
         const bool focus_requested = (*window).request_focus(modified_value);
         require(focus_requested, diagnostic);
     }
-    (*modified_value).set_text("2026-02-30");
+    (*modified_value).text = "2026-02-30";
     {
         const std::string diagnostic = "installed Modified editor must commit through Return";
         const bool key_handled =
@@ -4414,7 +4424,7 @@ void test_installed_criteria_route_when_requested() {
     require_eventually(
         *application, InvalidDateRefused{objects, application, rack},
         "installed impossible date must fail locally and clear prior Criteria objects");
-    (*modified_value).set_text("2026-01-01");
+    (*modified_value).text = "2026-01-01";
     {
         const std::string diagnostic =
             "installed Modified editor must recommit a valid date through Return";
@@ -4443,7 +4453,7 @@ void test_installed_criteria_route_when_requested() {
     require_eventually(*application, ValidDateRecovered{objects, application, rack},
                        "installed valid date must recover real catalogue folder results");
     const gui_forms::ObjectViewItem selected_result = (*objects).items().front();
-    (*objects).set_selected_id(selected_result.stable_id);
+    (*objects).selected_id = selected_result.stable_id;
     const std::string expected_location =
         (std::filesystem::path(root_value) / selected_result.name).string();
     struct CatalogueInspectorReady final {
@@ -4452,9 +4462,9 @@ void test_installed_criteria_route_when_requested() {
         const std::string& expected_location;
         bool operator()() const {
 
-            const bool ready = (*properties).value("fm.property.name") == selected_result.name &&
-                               (*properties).value("fm.property.kind") == "Folder" &&
-                               (*properties).value("fm.property.location") == expected_location;
+            const bool ready = property_value(*properties, "fm.property.name") == selected_result.name &&
+                               property_value(*properties, "fm.property.kind") == "Folder" &&
+                               property_value(*properties, "fm.property.location") == expected_location;
             return ready;
         }
     };
@@ -4464,7 +4474,7 @@ void test_installed_criteria_route_when_requested() {
     require_unique_semantic_ids(*window);
     std::cout << "installed criteria route passed: results=" << (*objects).items().size()
               << " first_file=" << first_file << " first_folder=" << first_folder
-              << " derivation=\"" << (*title).text() << "\"\n";
+              << " derivation=\"" << (*title).text.read() << "\"\n";
     (*application).stop();
 }
 
@@ -4512,7 +4522,7 @@ void test_installed_daily_navigation_when_requested() {
             const bool ready =
                 file_manager::ApplicationInteractionProbe::applied_generation(*application) > 0U &&
                 file_manager::ApplicationInteractionProbe::location(*application) == home &&
-                (*root_mode).text() == "Home";
+                (*root_mode).text.read() == "Home";
             return ready;
         }
     };
@@ -4528,9 +4538,9 @@ void test_installed_daily_navigation_when_requested() {
         const bool semantic_action_handled = (*window).perform_semantic_action(
             (*breadcrumb).edit_stable_id(), gui_forms::SemanticAction::press);
         require(semantic_action_handled, diagnostic);
-        require((*breadcrumb).editing(), diagnostic);
+        require((*breadcrumb).editing.read(), diagnostic);
     }
-    (*path_editor).set_text(descendant.string());
+    (*path_editor).text = descendant.string();
     {
         const std::string diagnostic = "installed daily descendant must commit through Return";
         const bool key_handled =
@@ -4625,7 +4635,7 @@ void test_installed_daily_navigation_when_requested() {
 
             const std::optional<gui_forms::TreeViewItem> volumes = tree_item(*tree, "Volumes");
             const bool ready =
-                volumes && (*volumes).depth == 0U && (*root_mode).text() == "Volumes";
+                volumes && (*volumes).depth == 0U && (*root_mode).text.read() == "Volumes";
             return ready;
         }
     };
@@ -4719,10 +4729,10 @@ void test_ordinary_local_actions_outside_launch_root() {
     require(create_executed, "ordinary New Folder command must execute");
     require_eventually(*application, NamedEntryReady{*objects, "New folder", true},
         "ordinary folder must appear outside the launch root");
-    require((*rename).visible() && (*rename).text() == "New folder",
+    require((*rename).visible.read() && (*rename).text.read() == "New folder",
         "new folder outside launch root must retain selection and begin naming");
     const bool escaped = (*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::escape});
-    require(escaped && !(*rename).visible(), "Escape must end automatic folder naming");
+    require(escaped && !(*rename).visible.read(), "Escape must end automatic folder naming");
     const bool create_undone = (*undo).execute("fixture.ordinary.undo-create");
     require(create_undone, "ordinary folder undo command must execute");
     require_eventually(*application, NamedEntryReady{*objects, "New folder", false},
@@ -4751,14 +4761,14 @@ void test_ordinary_local_actions_outside_launch_root() {
     require(typed && committed, "ordinary rename must accept text and Enter");
     require_eventually(*application, NamedEntryReady{*objects, "ordinary.txt", true},
         "ordinary rename must publish refreshed name");
-    require((*objects).selected_id() == id && file_manager::observe_identity(destination) == identity,
+    require((*objects).selected_id.read() == id && file_manager::observe_identity(destination) == identity,
         "ordinary rename outside launch root must preserve selection and filesystem identity");
     const std::shared_ptr<gui_forms::PropertyList> properties = std::dynamic_pointer_cast<gui_forms::PropertyList>(
         (*window).find("fm.selection.properties"));
     const std::shared_ptr<gui_forms::Label> preview_name = std::dynamic_pointer_cast<gui_forms::Label>(
         (*window).find("file-manager-app.shell.workspace.selection.inspector.facts.preview.name"));
     require(properties && preview_name, "ordinary selection must expose property and preview names");
-    require((*properties).value("fm.property.name") == "ordinary.txt" && (*preview_name).text() == "ordinary.txt",
+    require(property_value(*properties, "fm.property.name") == "ordinary.txt" && (*preview_name).text.read() == "ordinary.txt",
         "ordinary rename must refresh inspector names while preserving selection identity");
     const bool rename_undone = (*undo).execute("fixture.ordinary.undo-rename");
     require(rename_undone, "ordinary rename Undo must execute");
@@ -4766,11 +4776,11 @@ void test_ordinary_local_actions_outside_launch_root() {
         "ordinary rename Undo must restore original name");
     require(file_manager::observe_identity(source) == identity,
         "ordinary rename Undo must restore the exact source");
-    require((*properties).value("fm.property.name") == "root.txt" && (*preview_name).text() == "root.txt",
+    require(property_value(*properties, "fm.property.name") == "root.txt" && (*preview_name).text.read() == "root.txt",
         "ordinary rename Undo must refresh both inspector names");
     const std::shared_ptr<gui_forms::TextBox> name_editor = std::dynamic_pointer_cast<gui_forms::TextBox>(
         (*properties).editor("fm.property.name"));
-    require(name_editor && (*name_editor).enabled(), "ordinary Name property must be editable");
+    require(name_editor && (*name_editor).enabled.read(), "ordinary Name property must be editable");
     const bool property_focused = (*window).request_focus(name_editor);
     (*name_editor).select_all();
     const bool property_typed = (*window).dispatch_text({"property.txt"});
@@ -4779,13 +4789,13 @@ void test_ordinary_local_actions_outside_launch_root() {
         "ordinary property rename must accept normal keyboard editing");
     require_eventually(*application, NamedEntryReady{*objects, "property.txt", true},
         "ordinary property rename must publish its result");
-    require((*properties).value("fm.property.name") == "property.txt" && (*preview_name).text() == "property.txt",
+    require(property_value(*properties, "fm.property.name") == "property.txt" && (*preview_name).text.read() == "property.txt",
         "property rename must refresh the selected preview name");
     const bool property_undone = (*undo).execute("fixture.ordinary.undo-property");
     require(property_undone, "ordinary property rename must grant Undo");
     require_eventually(*application, NamedEntryReady{*objects, "root.txt", true},
         "ordinary property rename Undo must restore the source");
-    require((*properties).value("fm.property.name") == "root.txt" && (*preview_name).text() == "root.txt",
+    require(property_value(*properties, "fm.property.name") == "root.txt" && (*preview_name).text.read() == "root.txt",
         "property rename Undo must refresh both inspector names");
 
     // Construction at actual Home observes authority only; all mutations above
@@ -4882,13 +4892,13 @@ void test_preview_work_follows_visible_demand() {
     require(file_manager::ApplicationInteractionProbe::preview_generation(*application) != obsolete_generation,
         "automatic collapse must cancel an already queued preview generation");
     file_manager::ApplicationInteractionProbe::deliver_preview(*application, obsolete_result, image_id, obsolete_generation);
-    require(!(*picture).visible() && !(*text).visible(), "late hidden completion must not publish a preview");
+    require(!(*picture).visible.read() && !(*text).visible.read(), "late hidden completion must not publish a preview");
     (*window).resize({1340.0, 850.0});
     (*window).perform_layout();
     require(file_manager::ApplicationInteractionProbe::pending_worker_count(*application) == 2U,
         "reopening a cancelled request must schedule one fresh generation");
     file_manager::ApplicationInteractionProbe::deliver_preview(*application, obsolete_result, image_id, obsolete_generation);
-    require(!(*picture).visible() && !(*text).visible(), "old completion must remain obsolete after reopening the same file");
+    require(!(*picture).visible.read() && !(*text).visible.read(), "old completion must remain obsolete after reopening the same file");
 
     const std::shared_ptr<gui_forms::Command> pane =
         file_manager::ApplicationInteractionProbe::command(*application, "view.selection-pane");
@@ -4957,32 +4967,32 @@ void test_preview_work_follows_visible_demand() {
         std::dynamic_pointer_cast<gui_forms::ResponsiveTrackPanel>((*window).find("file-manager-app.shell"));
     const gui_forms::Control::Ptr workspace = (*window).find("file-manager-app.shell.workspace");
     require(shell && workspace, "preview layout fixture must have an authored workspace track");
-    const std::optional<std::size_t> workspace_track = (*shell).child_track(*workspace);
-    require(workspace_track.has_value(), "workspace must occupy a named shell track");
-    const gui_forms::ResponsiveTrackSpec original_track = (*shell).track_specs()[*workspace_track];
+    const stxlib::Optional<std::uint32_t> workspace_track = (*shell).child_track[*workspace].read();
+    require(workspace_track.present(), "workspace must occupy a named shell track");
+    const gui_forms::ResponsiveTrackSpec original_track = (*shell).track_specs()[*workspace_track.value()];
     gui_forms::ResponsiveTrackSpec hidden_track = original_track;
     hidden_track.hidden = true;
     const std::uint64_t before_layout = file_manager::ApplicationInteractionProbe::preview_generation(*application);
-    (*shell).set_track_spec(*workspace_track, hidden_track);
+    (*shell).set_track_spec(*workspace_track.value(), hidden_track);
     (*window).perform_layout();
-    require((*workspace).visible() && (*workspace).layout_collapsed() && !(*surface).effectively_visible(),
+    require((*workspace).visible.read() && (*workspace).layout_collapsed() && !(*surface).effectively_visible(),
         "layout-only collapse must preserve authored visibility while hiding the preview");
     require(file_manager::ApplicationInteractionProbe::preview_generation(*application) != before_layout,
         "layout-only collapse must cancel pending preview demand");
-    (*shell).set_track_spec(*workspace_track, original_track);
+    (*shell).set_track_spec(*workspace_track.value(), original_track);
     (*window).perform_layout();
     require((*surface).effectively_visible() &&
         file_manager::ApplicationInteractionProbe::pending_worker_count(*application) == 7U,
         "restoring a layout-collapsed track must resume one preview request");
     (*gate).released.store(true);
     require_eventually(*application, ImagePreviewReady{*picture}, "only the final requested PNG must reach the preview");
-    require((*picture).effectively_visible() && !(*text).visible(), "final preview must be visible without obsolete text");
-    const gui_forms::ImageId retained_image = (*picture).image();
+    require((*picture).effectively_visible() && !(*text).visible.read(), "final preview must be visible without obsolete text");
+    const gui_forms::ImageId retained_image = (*picture).image.read();
     const std::uint64_t completed_generation = file_manager::ApplicationInteractionProbe::preview_generation(*application);
     invoked = (*window).perform_semantic_action(toggle_id, gui_forms::SemanticAction::press);
     require(invoked && !(*picture).effectively_visible(), "completed preview must collapse");
     invoked = (*window).perform_semantic_action(toggle_id, gui_forms::SemanticAction::press);
-    require(invoked && (*picture).effectively_visible() && (*picture).image() == retained_image &&
+    require(invoked && (*picture).effectively_visible() && (*picture).image.read() == retained_image &&
         file_manager::ApplicationInteractionProbe::preview_generation(*application) == completed_generation,
         "reopening a completed preview must reuse its registered image without a new read or decode");
 }
@@ -5041,23 +5051,23 @@ void test_copy_path_uses_complete_selection() {
     bool invoked = (*copy).execute("fixture.copy-path.empty");
     require(invoked && clipboard.text == file_manager::path_utf8(fixture.root()),
         "no selection must copy the browsing folder");
-    (*objects).set_selected_id(file);
+    (*objects).selected_id = file;
     invoked = (*copy).execute("fixture.copy-path.single");
     require(invoked && clipboard.text == file_manager::path_utf8(fixture.root() / "root.txt") &&
-        (*status).text() == "Path copied", "one selection must copy its exact path");
+        (*status).text.read() == "Path copied", "one selection must copy its exact path");
     (*objects).set_selected_ids({file, folder});
     invoked = (*copy).execute("fixture.copy-path.multiple");
     const std::string expected = file_manager::path_utf8(fixture.root() / "Documents") + "\n" +
         file_manager::path_utf8(fixture.root() / "root.txt");
-    require(invoked && clipboard.text == expected && (*status).text() == "Paths copied" &&
+    require(invoked && clipboard.text == expected && (*status).text.read() == "Paths copied" &&
         clipboard.writes == 3U, "multiple selection must publish every selected path in one clipboard write");
     clipboard.refuse = true;
     invoked = (*copy).execute("fixture.copy-path.refused");
-    require(invoked && (*status).text() == "Clipboard unavailable" && clipboard.text == expected,
+    require(invoked && (*status).text.read() == "Clipboard unavailable" && clipboard.text == expected,
         "a refused host write must not report success");
     file_manager::ApplicationInteractionProbe::forget_entry(*application, folder);
     invoked = (*copy).execute("fixture.copy-path.missing");
-    require(invoked && (*status).text() == "Paths not copied" && clipboard.text == expected &&
+    require(invoked && (*status).text.read() == "Paths not copied" && clipboard.text == expected &&
         clipboard.writes == 4U, "a missing selected binding must not publish a partial list or the current folder");
 }
 
@@ -5128,12 +5138,12 @@ void test_multi_selection_reports_observed_facts() {
     const std::string second = object_id(*objects, "second.txt");
     const std::string folder = object_id(*objects, "Documents");
     const std::string other_folder = object_id(*objects, "Pictures");
-    (*objects).set_selected_id(first);
+    (*objects).selected_id = first;
     const std::shared_ptr<gui_forms::TextBox> location = std::dynamic_pointer_cast<gui_forms::TextBox>(
         (*properties).editor("fm.property.location"));
-    require(location && (*location).read_only(), "inspector location must expose selectable read-only text");
+    require(location && (*location).read_only.read(), "inspector location must expose selectable read-only text");
     const std::string first_path = file_manager::path_utf8(fixture.root() / "root.txt");
-    require((*location).text() == first_path, "inspector location must preserve the full selected path");
+    require((*location).text.read() == first_path, "inspector location must preserve the full selected path");
     const bool revealed = (*window).perform_semantic_action(
         "file-manager-app.shell.commands.arrange-group.actions.settings", gui_forms::SemanticAction::press);
     require(revealed, "location fixture must reveal the ordinary inspector");
@@ -5157,40 +5167,40 @@ void test_multi_selection_reports_observed_facts() {
     static_cast<void>((*window).dispatch_text({"replacement"}));
     static_cast<void>((*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::backspace}));
     static_cast<void>((*window).dispatch_key({gui_forms::KeyAction::down, gui_forms::PhysicalKey::delete_forward}));
-    require((*location).text() == first_path && (*properties).value("fm.property.location") == first_path,
+    require((*location).text.read() == first_path && property_value(*properties, "fm.property.location") == first_path,
         "typing and deletion must not alter the observed location");
     (*objects).set_selected_ids({first, second});
-    require((*location).text() == file_manager::path_utf8(fixture.root()) && (*location).selected_text().empty(),
+    require((*location).text.read() == file_manager::path_utf8(fixture.root()) && (*location).selected_text().empty(),
         "multiple selection must replace the location and retire the previous text selection");
     const std::uintmax_t bytes = std::filesystem::file_size(fixture.root() / "root.txt") +
         std::filesystem::file_size(second_path);
     const std::string expected_size = file_manager::format_bytes(bytes) + " in files";
-    require((*caption).text() == "2 files" && (*properties).value("fm.property.kind") == "Document" &&
-        (*properties).value("fm.property.name") == "2 selected objects" &&
-        (*properties).value("fm.property.size") == expected_size,
+    require((*caption).text.read() == "2 files" && property_value(*properties, "fm.property.kind") == "Document" &&
+        property_value(*properties, "fm.property.name") == "2 selected objects" &&
+        property_value(*properties, "fm.property.size") == expected_size,
         "multi-selection must replace old single-file facts with common type and observed total");
     const gui_forms::Control::Ptr name_editor = (*properties).editor("fm.property.name");
-    require(name_editor && !(*name_editor).enabled(), "aggregate facts must not enable batch rename");
+    require(name_editor && !(*name_editor).enabled.read(), "aggregate facts must not enable batch rename");
 
     (*objects).set_selected_ids({first, folder});
-    const std::optional<std::string> mixed_size = (*properties).value("fm.property.size");
-    require((*caption).text() == "1 file · 1 folder" &&
-        (*properties).value("fm.property.kind") == "Multiple kinds" &&
+    const std::optional<std::string> mixed_size = property_value(*properties, "fm.property.size");
+    require((*caption).text.read() == "1 file · 1 folder" &&
+        property_value(*properties, "fm.property.kind") == "Multiple kinds" &&
         mixed_size && (*mixed_size).find("Folder contents not counted") != std::string::npos,
         "mixed file/folder selection must name the excluded recursive contents");
     (*objects).set_selected_ids({folder, other_folder});
-    require((*caption).text() == "2 folders" && (*properties).value("fm.property.kind") == "Folder" &&
-        (*properties).value("fm.property.size") == "Folder contents not counted",
+    require((*caption).text.read() == "2 folders" && property_value(*properties, "fm.property.kind") == "Folder" &&
+        property_value(*properties, "fm.property.size") == "Folder contents not counted",
         "folder-only selection must show a shared type without a fabricated zero-byte size");
-    (*objects).set_selected_id(first);
-    require((*properties).value("fm.property.name") == "root.txt" &&
-        (*properties).value("fm.property.kind") == "Document",
+    (*objects).selected_id = first;
+    require(property_value(*properties, "fm.property.name") == "root.txt" &&
+        property_value(*properties, "fm.property.kind") == "Document",
         "returning to one file must retire aggregate property values");
     (*objects).clear_selection();
-    require((*location).text() == "—" && (*location).selected_text().empty(),
+    require((*location).text.read() == "—" && (*location).selected_text().empty(),
         "clearing selection must retire the old location text");
-    require((*properties).value("fm.property.name") == "—" &&
-        (*properties).value("fm.property.size") == "—",
+    require(property_value(*properties, "fm.property.name") == "—" &&
+        property_value(*properties, "fm.property.size") == "—",
         "clearing selection must retire aggregate facts");
 }
 
@@ -5232,7 +5242,7 @@ void test_ordinary_queued_parent_identity() {
     struct ParentRefused final {
         const gui_forms::Label& status;
         bool operator()() const {
-            const bool refused = status.text() == "Operation refused · parent_identity_changed";
+            const bool refused = status.text.read() == "Operation refused · parent_identity_changed";
             return refused;
         }
     };

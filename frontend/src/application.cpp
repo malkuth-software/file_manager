@@ -145,15 +145,15 @@ class HouseImage final : public gui_forms::Button {
 public:
     HouseImage(gui_forms::StableId stable_id, std::string accessible_name)
         : gui_forms::Button(std::move(stable_id)) {
-        set_focusable(false);
-        set_accessible_name(std::move(accessible_name));
+        focusable = false;
+        this->accessible_name = std::move(accessible_name);
     }
 
     [[nodiscard]] gui_forms::SemanticDescriptor semantic_descriptor()
         const override {
         gui_forms::SemanticDescriptor descriptor{};
         descriptor.role = gui_forms::SemanticRole::image;
-        descriptor.name = accessible_name();
+        descriptor.name = accessible_name.read();
         descriptor.exposed = true;
         return descriptor;
     }
@@ -215,9 +215,9 @@ public:
     CriteriaConsolePanel()
         : gui_forms::Panel(gui_forms::StableId("fm.criteria.console")) {
         set_background(gui_forms::Color::rgba(228, 237, 243));
-        set_accessible_name("Criteria virtual folder instrument rack");
-        set_auto_size(true);
-        set_auto_size_mode(gui_forms::AutoSizeMode::grow_and_shrink);
+        accessible_name = "Criteria virtual folder instrument rack";
+        auto_size = true;
+        auto_size_mode = gui_forms::AutoSizeMode::grow_and_shrink;
     }
 
     std::shared_ptr<gui_forms::Label> title{};
@@ -587,15 +587,11 @@ void Application::install_command_shelf_controls() {
         form_.file_manager_app_shell_commands_arrange_group_actions_refresh;
     shelf_overflow_button_ = form_.file_manager_app_shell_commands_overflow;
 
-    (*shelf_view_button_).set_accessible_description(
-        "Current presentation: Small icons. Choose the object presentation");
-    (*shelf_overflow_button_).set_accessible_name("More command shelf actions");
-    (*shelf_overflow_button_).set_accessible_description(
-        "Shows shelf commands hidden by the current window width");
-    (*form_.file_manager_app_shell_commands_selection_group).set_accessible_name(
-        "Selection commands");
-    (*form_.file_manager_app_shell_commands_arrange_group).set_accessible_name(
-        "Arrange and inspect commands");
+    (*shelf_view_button_).accessible_description = "Current presentation: Small icons. Choose the object presentation";
+    (*shelf_overflow_button_).accessible_name = "More command shelf actions";
+    (*shelf_overflow_button_).accessible_description = "Shows shelf commands hidden by the current window width";
+    (*form_.file_manager_app_shell_commands_selection_group).accessible_name = "Selection commands";
+    (*form_.file_manager_app_shell_commands_arrange_group).accessible_name = "Arrange and inspect commands";
 
 }
 
@@ -604,16 +600,16 @@ void Application::install_house_art() {
     object_images_ = house_art::make_image_list(*window_, 42.0);
     tree_images_ = house_art::make_image_list(*window_, 17.0);
     preview_images_ = house_art::make_image_list(*window_, 72.0);
-    (*objects_).set_image_list(object_images_);
-    (*tree_).set_image_list(tree_images_);
+    (*objects_).image_list = object_images_;
+    (*tree_).image_list = tree_images_;
     (*preview_house_icon_).set_image_list(preview_images_);
 }
 
 void Application::install_dynamic_controls() {
     menu_strip_ = std::make_shared<gui_forms::MenuStrip>(
         gui_forms::StableId("fm.application.menu"));
-    (*menu_strip_).set_font({gui_forms::FontRole::control, 13.0, 400, false});
-    (*menu_strip_).set_accessible_name("File Manager application menu");
+    (*menu_strip_).font = {gui_forms::FontRole::control, 13.0, 400, false};
+    (*menu_strip_).accessible_name = "File Manager application menu";
     (*menu_strip_).set_requested_bounds({0, 0, 720, 28});
     (*form_.file_manager_app_shell_menu).clear_children();
     (*form_.file_manager_app_shell_menu).add_child(menu_strip_);
@@ -622,33 +618,32 @@ void Application::install_dynamic_controls() {
     breadcrumb_ = gui_forms::make_control<gui_forms::BreadcrumbTrail>(
         gui_forms::StableId("fm.path.breadcrumb"), "fm.path.editor");
     (*breadcrumb_).set_requested_bounds({0, 0, 620, 26});
-    (*breadcrumb_).set_font({gui_forms::FontRole::content, 13.0, 400, false});
-    (*breadcrumb_).set_appearance(gui_forms::BreadcrumbAppearance::raised);
-    (*breadcrumb_).set_border_style(gui_forms::BorderStyle::none);
+    (*breadcrumb_).font = {gui_forms::FontRole::content, 13.0, 400, false};
+    (*breadcrumb_).appearance = gui_forms::BreadcrumbAppearance::raised;
+    (*breadcrumb_).border_style = gui_forms::BorderStyle::none;
     (*breadcrumb_).set_style(breadcrumb_style());
-    (*breadcrumb_).set_accessible_name("Current location breadcrumb");
-    (*breadcrumb_).set_accessible_description(
-        "Navigate stable path segments or switch to exact path entry");
+    (*breadcrumb_).accessible_name = "Current location breadcrumb";
+    (*breadcrumb_).accessible_description = "Navigate stable path segments or switch to exact path entry";
     path_box_ = (*breadcrumb_).editor();
-    (*path_box_).set_font({gui_forms::FontRole::content, 13.0, 400, false});
-    (*path_box_).set_text(path_utf8(protected_root_));
-    (*path_box_).set_placeholder_text("Enter a path in Home or Volumes");
-    (*path_box_).set_accessible_name("Current location path");
+    (*path_box_).font = {gui_forms::FontRole::content, 13.0, 400, false};
+    (*path_box_).text = path_utf8(protected_root_);
+    (*path_box_).placeholder_text = "Enter a path in Home or Volumes";
+    (*path_box_).accessible_name = "Current location path";
     (*form_.file_manager_app_shell_location_path_host).clear_children();
     (*form_.file_manager_app_shell_location_path_host).add_child(breadcrumb_);
     (*form_.file_manager_app_shell_location_path_host).set_flex_grow(*breadcrumb_, 1.0);
 
     search_box_ = std::make_shared<gui_forms::TextBox>(
         gui_forms::StableId("fm.search.current-folder"));
-    (*search_box_).set_font({gui_forms::FontRole::content, 13.0, 400, false});
+    (*search_box_).font = {gui_forms::FontRole::content, 13.0, 400, false};
     (*search_box_).set_requested_bounds({0, 0, 228, 30});
-    (*search_box_).set_placeholder_text("Search this subtree");
-    (*search_box_).set_accessible_name("Search current subtree");
+    (*search_box_).placeholder_text = "Search this subtree";
+    (*search_box_).accessible_name = "Search current subtree";
     // The search box is an edit session: plain Enter runs the search
     // (committed()) and plain Escape cancels it (cancelled()), instead of
     // either key travelling on to the containers.
-    (*search_box_).set_accepts_enter(true);
-    (*search_box_).set_accepts_escape(true);
+    (*search_box_).accepts_enter = true;
+    (*search_box_).accepts_escape = true;
     (*form_.file_manager_app_shell_location_search_host).clear_children();
     (*form_.file_manager_app_shell_location_search_host).add_child(search_box_);
     (*form_.file_manager_app_shell_location_search_host).set_flex_grow(*search_box_, 1.0);
@@ -656,19 +651,18 @@ void Application::install_dynamic_controls() {
     tree_root_mode_button_ = std::make_shared<gui_forms::DropDownButton>(
         gui_forms::StableId("fm.navigation.root-mode"), "Home",
         gui_forms::DropDownButtonMode::menu);
-    (*tree_root_mode_button_).set_visual_style(gui_forms::ButtonVisualStyle::flat);
-    (*tree_root_mode_button_).set_flat_border_width(0.0);
+    (*tree_root_mode_button_).visual_style = gui_forms::ButtonVisualStyle::flat;
+    (*tree_root_mode_button_).flat_border_width = 0.0;
     (*tree_root_mode_button_).set_style(tree_mode_style());
-    (*tree_root_mode_button_).set_drop_down_width(14.0);
-    (*tree_root_mode_button_).set_font({gui_forms::FontRole::control, 12.0, 400, false});
+    (*tree_root_mode_button_).drop_down_width = 14.0;
+    (*tree_root_mode_button_).font = {gui_forms::FontRole::control, 12.0, 400, false};
     (*tree_root_mode_button_).set_requested_bounds({0, 0, 112, 27});
-    (*tree_root_mode_button_).set_minimum_size({112, 27});
-    (*tree_root_mode_button_).set_maximum_size({112, 27});
-    (*tree_root_mode_button_).set_accessible_name("Folder tree root mode");
-    (*tree_root_mode_button_).set_accessible_description(
-        "Switch immediately between the honest Home and Volumes trees");
-    (*tree_root_mode_button_).set_dock(gui_forms::DockStyle::fill);
-    (*tree_root_mode_button_).set_margin({});
+    (*tree_root_mode_button_).minimum_size = {112, 27};
+    (*tree_root_mode_button_).maximum_size = {112, 27};
+    (*tree_root_mode_button_).accessible_name = "Folder tree root mode";
+    (*tree_root_mode_button_).accessible_description = "Switch immediately between the honest Home and Volumes trees";
+    (*tree_root_mode_button_).dock = gui_forms::DockStyle::fill;
+    (*tree_root_mode_button_).margin = gui_forms::Insets{};
     (*form_.file_manager_app_shell_workspace_sidebar_header_root_mode_host).clear_children();
     (*form_.file_manager_app_shell_workspace_sidebar_header_root_mode_host).add_child(tree_root_mode_button_);
     (*form_.file_manager_app_shell_workspace_sidebar_header_root_mode_host).set_flex_grow(*tree_root_mode_button_, 1.0);
@@ -678,92 +672,87 @@ void Application::install_dynamic_controls() {
     tree_ = std::make_shared<gui_forms::TreeView>(
         gui_forms::StableId("fm.navigation.tree"));
     (*tree_).set_requested_bounds({0, 0, 178, 340});
-    (*tree_).set_font({gui_forms::FontRole::content, 13.0, 400, false});
-    (*tree_).set_item_height(26.0);
-    (*tree_).set_accessible_name("Folders in the selected honest root mode");
+    (*tree_).font = {gui_forms::FontRole::content, 13.0, 400, false};
+    (*tree_).item_height = 26.0;
+    (*tree_).accessible_name = "Folders in the selected honest root mode";
     (*form_.file_manager_app_shell_workspace_sidebar_tree_host).clear_children();
-    (*form_.file_manager_app_shell_workspace_sidebar_tree_host).set_flow_direction(
-        gui_forms::FlowDirection::top_down);
+    (*form_.file_manager_app_shell_workspace_sidebar_tree_host).flow_direction = gui_forms::FlowDirection::top_down;
     (*form_.file_manager_app_shell_workspace_sidebar_tree_host).add_child(tree_);
     (*form_.file_manager_app_shell_workspace_sidebar_tree_host).set_flex_grow(*tree_, 1.0);
 
     objects_ = std::make_shared<gui_forms::ObjectView>(
         gui_forms::StableId("fm.objects.current-folder"));
     (*objects_).set_requested_bounds({0, 0, 736, 455});
-    (*objects_).set_view_mode(gui_forms::ObjectViewMode::icons);
-    (*objects_).set_icon_cell_size({104, 86});
-    (*objects_).set_details_row_height(28.0);
-    (*objects_).set_show_secondary_text(false);
-    (*objects_).set_font({gui_forms::FontRole::content, 13.0, 400, false});
-    (*objects_).set_selection_mode(gui_forms::ObjectSelectionMode::multiple);
-    (*objects_).set_accessible_name("Objects in current folder");
+    (*objects_).view_mode = gui_forms::ObjectViewMode::icons;
+    (*objects_).icon_cell_size = {104, 86};
+    (*objects_).details_row_height = 28.0;
+    (*objects_).show_secondary_text = false;
+    (*objects_).font = {gui_forms::FontRole::content, 13.0, 400, false};
+    (*objects_).selection_mode = gui_forms::ObjectSelectionMode::multiple;
+    (*objects_).accessible_name = "Objects in current folder";
 
     std::shared_ptr<CriteriaConsolePanel> criteria_console = std::make_shared<CriteriaConsolePanel>();
     criteria_console_ = criteria_console;
     criteria_title_ = std::make_shared<gui_forms::Label>(
         gui_forms::StableId("fm.criteria.title"),
         "CURRENT SUBTREE   ·   EXACT VIRTUAL FOLDER   ·   COMMITTED CATALOGUE");
-    (*criteria_title_).set_font(
-        {gui_forms::FontRole::control, 8.5, 700, false, 0.32});
-    (*criteria_title_).set_accessible_name("Criteria virtual folder derivation");
+    (*criteria_title_).font = stxlib::Optional<gui_forms::FontSpec>::of(gui_forms::FontSpec{gui_forms::FontRole::control, 8.5, 700, false, 0.32});
+    (*criteria_title_).accessible_name = "Criteria virtual folder derivation";
     criteria_rack_ = std::make_shared<gui_forms::InstrumentRack>(
         gui_forms::StableId("fm.criteria.rack"));
-    (*criteria_rack_).set_accessible_name("Exact metadata predicate rack");
-    (*criteria_rack_).set_accessible_description(
-        "Committed intrinsic metadata filters over one Engine catalogue generation");
+    (*criteria_rack_).accessible_name = "Exact metadata predicate rack";
+    (*criteria_rack_).accessible_description = "Committed intrinsic metadata filters over one Engine catalogue generation";
     (*criteria_rack_).set_modules(
         {kind_criteria_module(), modified_criteria_module()});
 
     std::shared_ptr<gui_forms::TableLayoutPanelCompat> criteria_actions = std::make_shared<gui_forms::TableLayoutPanelCompat>(
         gui_forms::StableId("fm.criteria.actions"));
-    (*criteria_actions).set_column_count(1);
-    (*criteria_actions).set_row_count(2);
+    (*criteria_actions).column_count = 1;
+    (*criteria_actions).row_count = 2;
     (*criteria_actions).set_column_style(
         0, {gui_forms::TableSizeMode::percent, 100.0});
     (*criteria_actions).set_row_style(
         0, {gui_forms::TableSizeMode::percent, 100.0});
     (*criteria_actions).set_row_style(
         1, {gui_forms::TableSizeMode::absolute, 28.0});
-    (*criteria_actions).set_grow_style(
-        gui_forms::TableLayoutGrowStyle::fixed_size);
+    (*criteria_actions).grow_style = gui_forms::TableLayoutGrowStyle::fixed_size;
     criteria_action_state_ = std::make_shared<gui_forms::Label>(
         gui_forms::StableId("fm.criteria.actions.state"),
         "2 exact filters · catalogue only");
-    (*criteria_action_state_).set_font(
-        {gui_forms::FontRole::control, 8.0, 600, false});
-    (*criteria_action_state_).set_margin({5.0, 2.0, 5.0, 1.0});
-    (*criteria_action_state_).set_dock(gui_forms::DockStyle::fill);
+    (*criteria_action_state_).font = stxlib::Optional<gui_forms::FontSpec>::of(gui_forms::FontSpec{gui_forms::FontRole::control, 8.0, 600, false});
+    (*criteria_action_state_).margin = {5.0, 2.0, 5.0, 1.0};
+    (*criteria_action_state_).dock = gui_forms::DockStyle::fill;
     (*criteria_actions).add_child(criteria_action_state_);
-    (*criteria_actions).set_cell_position(*criteria_action_state_, {0, 0});
+    (*criteria_actions).cell[*criteria_action_state_] = gui_forms::GridCell{.row = 0U, .column = 0U};
     criteria_add_button_ = std::make_shared<gui_forms::Button>(
         gui_forms::StableId("fm.criteria.add"), "+ module");
-    (*criteria_add_button_).set_visual_style(gui_forms::ButtonVisualStyle::standard);
-    (*criteria_add_button_).set_accessible_name("Add an admitted criterion module");
-    (*criteria_add_button_).set_margin({3.0, 1.0, 3.0, 1.0});
-    (*criteria_add_button_).set_dock(gui_forms::DockStyle::fill);
+    (*criteria_add_button_).visual_style = gui_forms::ButtonVisualStyle::standard;
+    (*criteria_add_button_).accessible_name = "Add an admitted criterion module";
+    (*criteria_add_button_).margin = {3.0, 1.0, 3.0, 1.0};
+    (*criteria_add_button_).dock = gui_forms::DockStyle::fill;
     (*criteria_actions).add_child(criteria_add_button_);
-    (*criteria_actions).set_cell_position(*criteria_add_button_, {0, 1});
+    (*criteria_actions).cell[*criteria_add_button_] = gui_forms::GridCell{.row = 1U, .column = 0U};
     (*criteria_rack_).set_action_content(criteria_actions, 154.0);
     (*criteria_console).title = criteria_title_;
     (*criteria_console).rack = criteria_rack_;
     (*criteria_console).add_child(criteria_title_);
     (*criteria_console).add_child(criteria_rack_);
-    (*criteria_console_).set_dock(gui_forms::DockStyle::top);
-    (*criteria_console_).set_visible(false);
+    (*criteria_console_).dock = gui_forms::DockStyle::top;
+    (*criteria_console_).visible = false;
 
     correspondence_ = std::make_shared<gui_forms::CorrespondenceView>(
         gui_forms::StableId("fm.search.correspondence"));
-    (*correspondence_).set_compact_height(45.0);
-    (*correspondence_).set_expanded_height(116.0);
-    (*correspondence_).set_accessible_name("Factual local search results");
-    (*correspondence_).set_visible(false);
+    (*correspondence_).compact_height = 45.0;
+    (*correspondence_).expanded_height = 116.0;
+    (*correspondence_).accessible_name = "Factual local search results";
+    (*correspondence_).visible = false;
 
     content_surface_ = std::make_shared<gui_forms::Panel>(
         gui_forms::StableId("fm.content.surface"));
     (*content_surface_).set_background(gui_forms::Color::rgba(255, 255, 255));
-    (*content_surface_).set_dock(gui_forms::DockStyle::fill);
-    (*objects_).set_dock(gui_forms::DockStyle::fill);
-    (*correspondence_).set_dock(gui_forms::DockStyle::fill);
+    (*content_surface_).dock = gui_forms::DockStyle::fill;
+    (*objects_).dock = gui_forms::DockStyle::fill;
+    (*correspondence_).dock = gui_forms::DockStyle::fill;
     (*content_surface_).add_child(criteria_console_);
     (*content_surface_).add_child(objects_);
     (*content_surface_).add_child(correspondence_);
@@ -782,36 +771,34 @@ void Application::install_dynamic_controls() {
     // Positive initial bounds keep measurement independent of preview bytes.
     // The surface's committed layout supplies both content dimensions.
     (*preview_picture_).set_requested_bounds({0, 0, 1, 1});
-    (*preview_picture_).set_size_mode(gui_forms::PictureBoxSizeMode::zoom);
-    (*preview_picture_).set_accessible_name("Selected image preview");
-    (*preview_picture_).set_visible(false);
+    (*preview_picture_).size_mode = gui_forms::PictureBoxSizeMode::zoom;
+    (*preview_picture_).accessible_name = "Selected image preview";
+    (*preview_picture_).visible = false;
     preview_text_ = std::make_shared<gui_forms::Label>(
         gui_forms::StableId("fm.inspector.preview.text"));
-    (*preview_text_).set_font({gui_forms::FontRole::monospace, 13.0, 400, false});
-    (*preview_text_).set_foreground(gui_forms::Color::rgba(219, 232, 239));
+    (*preview_text_).font = stxlib::Optional<gui_forms::FontSpec>::of(gui_forms::FontSpec{gui_forms::FontRole::monospace, 13.0, 400, false});
+    (*preview_text_).fore_color = stxlib::Optional<gui_forms::Color>::of(gui_forms::Color::rgba(219, 232, 239));
     (*preview_text_).set_requested_bounds({0, 0, 1, 1});
-    (*preview_text_).set_text_style_role(gui_forms::TextStyleRole::monospace);
-    (*preview_text_).set_text_wrapping(gui_forms::TextWrapping::word);
-    (*preview_text_).set_use_mnemonic(false);
-    (*preview_text_).set_maximum_lines(1);
-    (*preview_text_).set_vertical_alignment(gui_forms::VerticalAlignment::near);
-    (*preview_text_).set_accessible_name("Selected text preview");
-    (*preview_text_).set_visible(false);
+    (*preview_text_).text_style_role = gui_forms::TextStyleRole::monospace;
+    (*preview_text_).text_wrapping = gui_forms::TextWrapping::word;
+    (*preview_text_).use_mnemonic = false;
+    (*preview_text_).maximum_lines = 1;
+    (*preview_text_).vertical_alignment = gui_forms::VerticalAlignment::start;
+    (*preview_text_).accessible_name = "Selected text preview";
+    (*preview_text_).visible = false;
     preview_house_icon_ = std::make_shared<HouseImage>(
         gui_forms::StableId("fm.inspector.preview.house-icon"),
         "Selected object material icon");
     (*preview_house_icon_).set_requested_bounds({0, 0, 72, 72});
-    (*preview_house_icon_).set_minimum_size({72, 72});
-    (*preview_house_icon_).set_maximum_size({72, 72});
-    (*preview_house_icon_).set_image_alignment(
-        gui_forms::ContentAlignment::middle_center);
-    (*preview_house_icon_).set_text_image_relation(
-        gui_forms::TextImageRelation::overlay);
-    (*preview_house_icon_).set_content_padding({0, 0, 0, 0});
-    (*preview_house_icon_).set_visual_style(gui_forms::ButtonVisualStyle::flat);
-    (*preview_house_icon_).set_flat_border_width(0.0);
+    (*preview_house_icon_).minimum_size = {72, 72};
+    (*preview_house_icon_).maximum_size = {72, 72};
+    (*preview_house_icon_).image_alignment = gui_forms::ContentAlignment::middle_center;
+    (*preview_house_icon_).text_image_relation = gui_forms::TextImageRelation::overlay;
+    (*preview_house_icon_).content_padding = {0, 0, 0, 0};
+    (*preview_house_icon_).visual_style = gui_forms::ButtonVisualStyle::flat;
+    (*preview_house_icon_).flat_border_width = 0.0;
     (*preview_house_icon_).set_style(transparent_image_style());
-    (*preview_house_icon_).set_visible(false);
+    (*preview_house_icon_).visible = false;
     (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface).clear_children();
     (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface).add_child(
         preview_picture_);
@@ -821,30 +808,29 @@ void Application::install_dynamic_controls() {
         preview_house_icon_);
     (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface).add_child(
         form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview).set_minimum_size(
-        {0, 260});
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview).minimum_size = {0, 260};
 
     rename_box_ = std::make_shared<gui_forms::TextBox>(
         gui_forms::StableId("fm.operations.rename"));
     (*rename_box_).set_requested_bounds({0, 0, 200, 30});
-    (*rename_box_).set_maximum_length(255);
-    (*rename_box_).set_placeholder_text("New name");
-    (*rename_box_).set_accessible_name("Rename selected object");
+    (*rename_box_).maximum_length = 255;
+    (*rename_box_).placeholder_text = "New name";
+    (*rename_box_).accessible_name = "Rename selected object";
     // The rename box is an edit session: plain Enter commits the name
     // (committed()) and plain Escape ends naming (cancelled()).
-    (*rename_box_).set_accepts_enter(true);
-    (*rename_box_).set_accepts_escape(true);
-    (*rename_box_).set_visible(false);
+    (*rename_box_).accepts_enter = true;
+    (*rename_box_).accepts_escape = true;
+    (*rename_box_).visible = false;
     (*form_.file_manager_app_shell_location_path_host).add_child(rename_box_);
     (*form_.file_manager_app_shell_location_path_host).set_flex_grow(
         *rename_box_, 1.0);
 
     property_list_ = std::make_shared<gui_forms::PropertyList>(
         gui_forms::StableId("fm.selection.properties"));
-    (*property_list_).set_font({gui_forms::FontRole::content, 13.0, 400, false});
-    (*property_list_).set_row_height(30.0);
-    (*property_list_).set_accessible_name("Selection properties");
-    (*property_list_).set_label_width(104.0);
+    (*property_list_).font = {gui_forms::FontRole::content, 13.0, 400, false};
+    (*property_list_).row_height = 30.0;
+    (*property_list_).accessible_name = "Selection properties";
+    (*property_list_).label_width = 104.0;
     (*property_list_).set_requested_bounds({0, 0, 270, 170});
     (*property_list_).set_groups({
         {"fm.property.group.identity", "IDENTITY", {
@@ -865,33 +851,31 @@ void Application::install_dynamic_controls() {
     });
     if (const std::shared_ptr<gui_forms::TextBox> name_editor = std::dynamic_pointer_cast<gui_forms::TextBox>(
             (*property_list_).editor("fm.property.name"))) {
-        (*name_editor).set_maximum_length(255);
-        (*name_editor).set_enabled(false);
+        (*name_editor).maximum_length = 255;
+        (*name_editor).enabled = false;
     }
     const std::shared_ptr<gui_forms::TextBox> location_editor =
         std::dynamic_pointer_cast<gui_forms::TextBox>((*property_list_).editor("fm.property.location"));
     if (!location_editor) {
         throw std::logic_error("Selection PropertyList did not create the location editor");
     }
-    (*location_editor).set_read_only(true);
+    (*location_editor).read_only = true;
     expected_checksum_box_ = std::dynamic_pointer_cast<gui_forms::TextBox>(
         (*property_list_).editor("fm.property.expected-sha256"));
     if (!expected_checksum_box_) {
         throw std::logic_error(
             "Selection PropertyList did not create the expected SHA-256 editor");
     }
-    (*expected_checksum_box_).set_maximum_length(64);
-    (*expected_checksum_box_).set_placeholder_text("64 hexadecimal characters (optional)");
-    (*expected_checksum_box_).set_enabled(false);
+    (*expected_checksum_box_).maximum_length = 64;
+    (*expected_checksum_box_).placeholder_text = "64 hexadecimal characters (optional)";
+    (*expected_checksum_box_).enabled = false;
     (*form_.file_manager_app_shell_workspace_selection_inspector_facts).clear_children();
-    (*form_.file_manager_app_shell_workspace_selection_inspector_label).set_dock(
-        gui_forms::DockStyle::top);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_label).set_minimum_size({0, 27});
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview).set_dock(
-        gui_forms::DockStyle::top);
+    (*form_.file_manager_app_shell_workspace_selection_inspector_label).dock = gui_forms::DockStyle::top;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_label).minimum_size = {0, 27};
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview).dock = gui_forms::DockStyle::top;
     (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview).set_requested_bounds(
         {0, 0, 288, 260});
-    (*property_list_).set_dock(gui_forms::DockStyle::fill);
+    (*property_list_).dock = gui_forms::DockStyle::fill;
     (*property_list_).set_header_content(
         form_.file_manager_app_shell_workspace_selection_inspector_facts_preview, 260.0);
     (*form_.file_manager_app_shell_workspace_selection_inspector_facts).add_child(
@@ -904,30 +888,29 @@ void Application::install_dynamic_controls() {
     workspace_split_ = form_.file_manager_app_shell_workspace;
     selection_split_ = form_.file_manager_app_shell_workspace_selection;
 
-    (*form_.file_manager_app_shell_commands_new_folder).set_enabled(
-        operations_ != nullptr);
-    (*form_.file_manager_app_shell_commands_rename).set_enabled(false);
-    (*form_.file_manager_app_shell_commands_selection_group_actions_copy).set_enabled(false);
-    (*form_.file_manager_app_shell_commands_move).set_enabled(false);
-    (*form_.file_manager_app_shell_commands_paste).set_enabled(false);
-    (*form_.file_manager_app_shell_commands_selection_group_actions_delete).set_enabled(false);
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).set_enabled(false);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_open).set_enabled(false);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).set_enabled(false);
-    (*form_.file_manager_app_shell_settings).set_visible(false);
-    (*form_.file_manager_app_shell_settings_actions_apply).set_enabled(false);
-    (*form_.file_manager_app_shell_settings_actions_cancel).set_enabled(false);
-    (*form_.file_manager_app_shell_settings_actions_reset).set_enabled(false);
-    (*form_.file_manager_app_shell_settings_body_page_host).set_minimum_size({0, 240});
+    (*form_.file_manager_app_shell_commands_new_folder).enabled = operations_ != nullptr;
+    (*form_.file_manager_app_shell_commands_rename).enabled = false;
+    (*form_.file_manager_app_shell_commands_selection_group_actions_copy).enabled = false;
+    (*form_.file_manager_app_shell_commands_move).enabled = false;
+    (*form_.file_manager_app_shell_commands_paste).enabled = false;
+    (*form_.file_manager_app_shell_commands_selection_group_actions_delete).enabled = false;
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).enabled = false;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_open).enabled = false;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).enabled = false;
+    (*form_.file_manager_app_shell_settings).visible = false;
+    (*form_.file_manager_app_shell_settings_actions_apply).enabled = false;
+    (*form_.file_manager_app_shell_settings_actions_cancel).enabled = false;
+    (*form_.file_manager_app_shell_settings_actions_reset).enabled = false;
+    (*form_.file_manager_app_shell_settings_body_page_host).minimum_size = {0, 240};
     (*form_.file_manager_app_shell_settings_body_page_host).set_requested_bounds(
         {0, 0, 760, 330});
-    (*form_.file_manager_app_shell_settings_actions).set_wrap_contents(false);
+    (*form_.file_manager_app_shell_settings_actions).wrap_contents = false;
     settings_tab_selected_recipes_ =
         (*form_.file_manager_app_shell_settings_body_tabs_general).visual_recipes_override();
     settings_tab_normal_recipes_ =
         (*form_.file_manager_app_shell_settings_body_tabs_appearance).visual_recipes_override();
     update_settings_tab_state();
-    (*form_.file_manager_app_shell_settings_actions_status).set_minimum_size({160, 27});
+    (*form_.file_manager_app_shell_settings_actions_status).minimum_size = {160, 27};
     gui_forms::Control::Ptr settings_back =
         (*form_.file_manager_app_shell_settings_actions).remove_child(
             (*form_.file_manager_app_shell_settings_actions_back).runtime_id());
@@ -964,33 +947,26 @@ void Application::install_dynamic_controls() {
                  form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_label),
              std::static_pointer_cast<gui_forms::Control>(
                  form_.file_manager_app_shell_workspace_selection_inspector_facts_commands)}) {
-        (*legacy).set_visible(false);
+        (*legacy).visible = false;
     }
-    (*form_.file_manager_app_shell_commands_arrange_group_actions_settings).set_accessible_description(
-        "Reveal and focus the factual Selection and Properties pane");
+    (*form_.file_manager_app_shell_commands_arrange_group_actions_settings).accessible_description = "Reveal and focus the factual Selection and Properties pane";
     const std::string mutation_description = operations_
         ? "Create or rename using revalidated local filesystem identity"
         : "Read-only launch";
     const bool protected_operations = operations_ && (*operations_).mutations_enabled();
     const std::string protected_description = "Requires an explicit protected mutation profile";
-    (*form_.file_manager_app_shell_commands_new_folder).set_accessible_description(
-        mutation_description);
-    (*form_.file_manager_app_shell_commands_rename).set_accessible_description(
-        mutation_description);
-    (*form_.file_manager_app_shell_commands_selection_group_actions_copy).set_accessible_description(
-        protected_operations ? "Capture one selected object for collision-safe staged copy"
-                             : protected_description);
-    (*form_.file_manager_app_shell_commands_move).set_accessible_description(
-        protected_operations ? "Capture one selected object for same-volume move"
-                             : protected_description);
-    (*form_.file_manager_app_shell_commands_paste).set_accessible_description(
-        protected_operations ? "Publish the captured transfer in the current folder"
-                             : protected_description);
-    (*form_.file_manager_app_shell_commands_selection_group_actions_delete).set_accessible_description(
-        protected_operations ? "Two-step recoverable quarantine; never permanent deletion"
-                             : protected_description);
+    (*form_.file_manager_app_shell_commands_new_folder).accessible_description = mutation_description;
+    (*form_.file_manager_app_shell_commands_rename).accessible_description = mutation_description;
+    (*form_.file_manager_app_shell_commands_selection_group_actions_copy).accessible_description = protected_operations ? "Capture one selected object for collision-safe staged copy"
+                             : protected_description;
+    (*form_.file_manager_app_shell_commands_move).accessible_description = protected_operations ? "Capture one selected object for same-volume move"
+                             : protected_description;
+    (*form_.file_manager_app_shell_commands_paste).accessible_description = protected_operations ? "Publish the captured transfer in the current folder"
+                             : protected_description;
+    (*form_.file_manager_app_shell_commands_selection_group_actions_delete).accessible_description = protected_operations ? "Two-step recoverable quarantine; never permanent deletion"
+                             : protected_description;
 
-    (*form_.file_manager_app_shell_workspace_selection_content_heading).set_visible(false);
+    (*form_.file_manager_app_shell_workspace_selection_content_heading).visible = false;
     rebuild_breadcrumb();
     install_command_surfaces();
 }
@@ -1072,13 +1048,13 @@ void Application::install_command_surfaces() {
     command_open_ = make_command(
         "file.open", "Open", "Open the selected local object",
         std::bind_front(&Application::request_open, this));
-    (*command_open_).set_shortcut("Enter");
+    (*command_open_).set_declared_shortcut("Enter");
     (*command_open_).set_default_action(true);
     command_choose_open_ = make_command(
         "file.choose-open", "Open…",
         "Choose a local file in the File Manager document picker",
         std::bind_front(&Application::show_open_picker, this));
-    (*command_choose_open_).set_shortcut("Cmd+O");
+    (*command_choose_open_).set_declared_shortcut("Cmd+O");
     command_new_folder_ = make_command(
         "file.new-folder", "New folder",
         "Create a collision-safe folder in the current location",
@@ -1095,7 +1071,7 @@ void Application::install_command_surfaces() {
         "selection.paste", "Paste",
         "Publish the staged transfer in the current folder",
         std::bind_front(&Application::paste_transfer, this));
-    (*command_paste_).set_shortcut("Cmd+V");
+    (*command_paste_).set_declared_shortcut("Cmd+V");
     command_cancel_copy_ = make_command(
         "transfer.cancel", "Cancel copy",
         "Request cancellation of the active copy before publication",
@@ -1108,13 +1084,13 @@ void Application::install_command_surfaces() {
         "selection.delete", "Delete",
         "Move the selected object to the configured recovery quarantine",
         std::bind_front(&Application::request_quarantine, this));
-    (*command_delete_).set_shortcut("Delete");
-    (*command_delete_).set_destructive(true);
+    (*command_delete_).set_declared_shortcut("Delete");
+    (*command_delete_).set_declared_destructive(true);
     command_rename_ = make_command(
         "selection.rename", "Rename",
         "Rename the selected object after no-follow identity validation",
         std::bind_front(&Application::begin_rename, this));
-    (*command_rename_).set_shortcut("F2");
+    (*command_rename_).set_declared_shortcut("F2");
     command_properties_ = make_command(
         "view.properties", "Properties",
         "Reveal and focus the factual Selection and Properties pane",
@@ -1122,20 +1098,20 @@ void Application::install_command_surfaces() {
     command_select_all_ = make_command(
         "edit.select-all", "Select all", "Select all visible folder objects",
         std::bind_front(&Application::select_all_objects, this));
-    (*command_select_all_).set_shortcut("Cmd+A");
+    (*command_select_all_).set_declared_shortcut("Cmd+A");
 
     command_back_ = make_command(
         "go.back", "Back", "Return to the previous local location",
         std::bind_front(&Application::navigate_back, this));
-    (*command_back_).set_shortcut("Alt+Left");
+    (*command_back_).set_declared_shortcut("Alt+Left");
     command_forward_ = make_command(
         "go.forward", "Forward", "Advance to the next local location",
         std::bind_front(&Application::navigate_forward, this));
-    (*command_forward_).set_shortcut("Alt+Right");
+    (*command_forward_).set_declared_shortcut("Alt+Right");
     command_up_ = make_command(
         "go.up", "Up", "Navigate to the parent inside the current admitted root",
         std::bind_front(&Application::navigate_up, this));
-    (*command_up_).set_shortcut("Alt+Up");
+    (*command_up_).set_declared_shortcut("Alt+Up");
     command_root_ = make_command(
         "go.home", "Home", "Return to the user Home folder",
         std::bind_front(&Application::navigate_home, this));
@@ -1287,8 +1263,9 @@ void Application::install_command_surfaces() {
             {"help.about", MenuItemKind::command, about},
         }},
     });
-    expanded_menu_items_ = (*menu_strip_).items();
-    (*menu_strip_).set_selected_item_id("fm.menu.home");
+    const std::span<const gui_forms::MenuStripItemSpec> menu_items = (*menu_strip_).items();
+    expanded_menu_items_.assign(menu_items.begin(), menu_items.end());
+    (*menu_strip_).selected_item_id = "fm.menu.home";
 
     move_copy_menu_ = std::make_shared<gui_forms::ContextMenu>("fm.shelf.move-copy");
     (*move_copy_menu_).set_items({
@@ -1374,7 +1351,8 @@ void Application::bind_command_accelerator(const std::shared_ptr<gui_forms::Comm
                                           const gui_forms::KeyGesture gesture,
                                           const bool before_focused_route,
                                           std::function<bool()> predicate) {
-    const std::string source = "fm.accelerator." + (*command).stable_id();
+    std::string source = "fm.accelerator.";
+    source += (*command).stable_id();
     CommandAccelerator action{command, source, std::move(predicate)};
     gui_forms::AcceleratorToken connection = (*window_).register_accelerator(
         *command, gesture, std::move(action), gui_forms::AcceleratorOptions{before_focused_route});
@@ -1429,8 +1407,8 @@ void Application::install_accelerators() {
     constexpr std::string_view primary_text = "Ctrl";
 #endif
 
-    (*command_paste_).set_shortcut(std::string(primary_text) + "+V");
-    (*command_select_all_).set_shortcut(std::string(primary_text) + "+A");
+    (*command_paste_).set_declared_shortcut(std::string(primary_text) + "+V");
+    (*command_select_all_).set_declared_shortcut(std::string(primary_text) + "+A");
 
     bind_command_accelerator(command_choose_open_, {gui_forms::PhysicalKey::o, primary}, true);
     bind_command_accelerator(command_open_, {gui_forms::PhysicalKey::enter,
@@ -1458,26 +1436,26 @@ void Application::install_accelerators() {
     accelerator_tokens_.push_back((*window_).register_accelerator(
         *command_focus_location_, {gui_forms::PhysicalKey::l, primary},
         std::bind_front(&Application::focus_location_accelerator, this)));
-    (*command_focus_location_).set_shortcut(std::string(primary_text) + "+L");
-    (*command_focus_search_).set_shortcut(std::string(primary_text) + "+F");
+    (*command_focus_location_).set_declared_shortcut(std::string(primary_text) + "+L");
+    (*command_focus_search_).set_declared_shortcut(std::string(primary_text) + "+F");
     accelerator_tokens_.push_back((*window_).register_accelerator(
         *command_focus_search_, {gui_forms::PhysicalKey::f, primary},
         std::bind_front(&Application::focus_search_accelerator, this)));
-    (*command_refresh_).set_shortcut("F5");
+    (*command_refresh_).set_declared_shortcut("F5");
     accelerator_tokens_.push_back((*window_).register_accelerator(
         *command_refresh_, {gui_forms::PhysicalKey::f5, gui_forms::Modifier::none},
         std::bind_front(&Application::refresh_accelerator, this)));
 }
 
 bool Application::focus_location_accelerator() {
-    if (!window_ || settings_open_ || (*rename_box_).visible()) return false;
+    if (!window_ || settings_open_ || (*rename_box_).visible.read()) return false;
     const std::shared_ptr<gui_forms::Control> focused = (*window_).focused_control();
     const std::shared_ptr<gui_forms::TextBox> editor =
         std::dynamic_pointer_cast<gui_forms::TextBox>(focused);
     if (editor && editor != path_box_ && editor != search_box_) return false;
     compact_search_active_ = false;
     update_adaptive_layout((*form_.file_manager_app_shell).committed_arranged_bounds());
-    if ((*breadcrumb_).editing()) {
+    if ((*breadcrumb_).editing.read()) {
         (*path_box_).select_all();
         const bool focused = (*window_).request_focus(path_box_);
         return focused;
@@ -1487,7 +1465,7 @@ bool Application::focus_location_accelerator() {
 }
 
 bool Application::refresh_accelerator() {
-    if (!window_ || settings_open_ || (*rename_box_).visible()) return false;
+    if (!window_ || settings_open_ || (*rename_box_).visible.read()) return false;
     if (std::dynamic_pointer_cast<gui_forms::TextBox>((*window_).focused_control())) return false;
     const bool executed = (*command_refresh_).execute("fm.accelerator.view.refresh");
     return executed;
@@ -1525,7 +1503,7 @@ void Application::rebuild_breadcrumb() {
             true});
     }
     (*breadcrumb_).set_segments(std::move(model));
-    (*path_box_).set_text(path_utf8(location_));
+    (*path_box_).text = path_utf8(location_);
     set_path_editing(false);
 }
 
@@ -1556,12 +1534,12 @@ void Application::show_breadcrumb_overflow() {
 }
 
 void Application::set_path_editing(const bool editing) {
-    if (rename_box_) (*rename_box_).set_visible(false);
-    (*breadcrumb_).set_visible(true);
+    if (rename_box_) (*rename_box_).visible = false;
+    (*breadcrumb_).visible = true;
     if (!editing) {
         path_suggestion_generation_.fetch_add(1);
         close_path_suggestion_popup();
-        (*breadcrumb_).set_editing(false);
+        (*breadcrumb_).editing = false;
         if (window_ && (*window_).focused_control() == path_box_) {
             static_cast<void>((*window_).request_focus(breadcrumb_));
         }
@@ -1572,10 +1550,10 @@ void Application::set_path_editing(const bool editing) {
 }
 
 void Application::request_path_suggestions(std::string text) {
-    if (!(*breadcrumb_).editing()) return;
+    if (!(*breadcrumb_).editing.read()) return;
     const std::uint64_t generation =
         path_suggestion_generation_.fetch_add(1) + 1U;
-    (*breadcrumb_).set_tab_completion_available(false);
+    (*breadcrumb_).tab_completion_available = false;
     close_path_suggestion_popup();
     if (text.empty()) {
         apply_path_suggestions(generation, {}, {}, {},
@@ -1613,7 +1591,7 @@ void Application::apply_path_suggestions(
     std::string preview, std::vector<std::filesystem::path> paths,
     std::string notice) {
     if (generation != path_suggestion_generation_.load() ||
-        !(*breadcrumb_).editing() || (*path_box_).text() != requested_text) {
+        !(*breadcrumb_).editing.read() || (*path_box_).text.read() != requested_text) {
         return;
     }
     close_path_suggestion_popup();
@@ -1623,17 +1601,16 @@ void Application::apply_path_suggestions(
     path_suggestion_content_ = std::make_shared<gui_forms::Panel>(
         gui_forms::StableId("fm.path.suggestions.content"));
     (*path_suggestion_content_).set_background(gui_forms::Color::rgba(247, 249, 244));
-    (*path_suggestion_content_).set_border_style(gui_forms::BorderStyle::line);
+    (*path_suggestion_content_).border_style = gui_forms::BorderStyle::line;
 
     path_resolution_preview_ = std::make_shared<gui_forms::Label>(
         gui_forms::StableId("fm.path.resolution-preview"),
         preview.empty() ? notice : preview +
             (notice.empty() ? std::string{} : " · " + notice));
     (*path_resolution_preview_).set_requested_bounds({0, 0, 420, 28});
-    (*path_resolution_preview_).set_padding({8, 0, 8, 0});
-    (*path_resolution_preview_).set_dock(gui_forms::DockStyle::top);
-    (*path_resolution_preview_).set_accessible_name(
-        "Canonical path resolution preview");
+    (*path_resolution_preview_).padding = {8, 0, 8, 0};
+    (*path_resolution_preview_).dock = gui_forms::DockStyle::top;
+    (*path_resolution_preview_).accessible_name = "Canonical path resolution preview";
     (*path_suggestion_content_).add_child(path_resolution_preview_);
 
     if (!path_suggestion_paths_.empty()) {
@@ -1647,15 +1624,15 @@ void Application::apply_path_suggestions(
         }
         path_suggestion_list_ = std::make_shared<gui_forms::ListBox>(
             gui_forms::StableId("fm.path.suggestions.list"));
-        (*path_suggestion_list_).set_focusable(false);
-        (*path_suggestion_list_).set_items(std::move(labels));
+        (*path_suggestion_list_).focusable = false;
+        (*path_suggestion_list_).items = std::move(labels);
         (*path_suggestion_list_).set_item_stable_ids(std::move(identities));
-        (*path_suggestion_list_).set_item_height(24.0);
+        (*path_suggestion_list_).item_height = 24.0;
         (*path_suggestion_list_).set_requested_bounds(
             {0, 0, 420,
              4.0 + 24.0 * static_cast<double>(
                  std::min<std::size_t>(path_suggestion_paths_.size(), 6U))});
-        (*path_suggestion_list_).set_dock(gui_forms::DockStyle::fill);
+        (*path_suggestion_list_).dock = gui_forms::DockStyle::fill;
         (*path_suggestion_list_).select_index(0U);
         (*path_suggestion_content_).add_child(path_suggestion_list_);
         path_suggestion_subscriptions_.push_back(
@@ -1664,29 +1641,28 @@ void Application::apply_path_suggestions(
     } else {
         path_suggestion_list_.reset();
     }
-    (*breadcrumb_).set_tab_completion_available(
-        !path_suggestion_paths_.empty());
+    (*breadcrumb_).tab_completion_available = !path_suggestion_paths_.empty();
     show_path_suggestion_popup();
 }
 
 void Application::show_path_suggestion_popup() {
-    if (!window_ || !(*breadcrumb_).editing() || !path_suggestion_content_) return;
-    gui_forms::AnchoredPopupPlacement placement{};
+    if (!window_ || !(*breadcrumb_).editing.read() || !path_suggestion_content_) return;
+    gui_forms::AnchoredOverlayPlacement placement{};
     placement.preferred_size = {
         std::clamp((*breadcrumb_).absolute_bounds().width, 280.0, 620.0),
         28.0 + (path_suggestion_list_
             ? (*path_suggestion_list_).requested_bounds().height : 0.0)};
     placement.gap = 2.0;
-    path_suggestion_layer_ = gui_forms::make_control<gui_forms::AnchoredPopupLayer>(
+    path_suggestion_layer_ = gui_forms::make_control<gui_forms::AnchoredOverlayLayer>(
         gui_forms::StableId("fm.path.suggestions.layer"), breadcrumb_, placement);
     (*path_suggestion_layer_).set_content(path_suggestion_content_);
-    (*path_suggestion_layer_).set_accessible_name("Path completion suggestions");
+    (*path_suggestion_layer_).accessible_name = "Path completion suggestions";
     (*path_suggestion_layer_).set_requested_bounds(
         {0, 0, (*window_).client_size().width, (*window_).client_size().height});
     path_suggestion_subscriptions_.push_back(
         (*path_suggestion_layer_).dismiss_requested().subscribe(
             std::bind_front(&Application::on_path_suggestion_dismissed, this)));
-    path_suggestion_popup_ = (*window_).open_popup(
+    path_suggestion_popup_ = (*window_).open_overlay(
         breadcrumb_, path_suggestion_layer_);
 }
 
@@ -1697,35 +1673,33 @@ void Application::close_path_suggestion_popup(const bool restore_focus) {
     path_suggestion_content_.reset();
     path_resolution_preview_.reset();
     path_suggestion_list_.reset();
-    if (breadcrumb_) (*breadcrumb_).set_tab_completion_available(false);
-    if (restore_focus && (*breadcrumb_).editing() && window_) {
+    if (breadcrumb_) (*breadcrumb_).tab_completion_available = false;
+    if (restore_focus && (*breadcrumb_).editing.read() && window_) {
         static_cast<void>((*window_).request_focus(path_box_));
     }
 }
 
 void Application::accept_path_suggestion(const std::size_t index) {
-    if (index >= path_suggestion_paths_.size() || !(*breadcrumb_).editing()) return;
-    (*path_box_).set_text(path_utf8(path_suggestion_paths_[index]));
+    if (index >= path_suggestion_paths_.size() || !(*breadcrumb_).editing.read()) return;
+    (*path_box_).text = path_utf8(path_suggestion_paths_[index]);
     (*path_box_).select_all();
     if (window_) static_cast<void>((*window_).request_focus(path_box_));
 }
 
 void Application::accept_active_path_suggestion() {
-    if (path_suggestion_list_ && (*path_suggestion_list_).selected_index()) {
-        accept_path_suggestion(*(*path_suggestion_list_).selected_index());
-    }
+    if (!path_suggestion_list_) return;
+    const stxlib::Optional<std::size_t> selected = (*path_suggestion_list_).selected_index();
+    if (const std::size_t* index = selected.value()) accept_path_suggestion(*index);
 }
 
 void Application::set_view_mode(const gui_forms::ObjectViewMode mode) {
     details_mode_ = mode == gui_forms::ObjectViewMode::details;
-    (*objects_).set_view_mode(mode);
-    (*objects_).set_show_secondary_text(details_mode_);
-    (*form_.file_manager_app_shell_commands_arrange_group_actions_details).set_text(
-        "View");
-    (*form_.file_manager_app_shell_commands_arrange_group_actions_details).set_accessible_description(
-            details_mode_
+    (*objects_).view_mode = mode;
+    (*objects_).show_secondary_text = details_mode_;
+    (*form_.file_manager_app_shell_commands_arrange_group_actions_details).text = "View";
+    (*form_.file_manager_app_shell_commands_arrange_group_actions_details).accessible_description = details_mode_
                 ? "Current presentation: Details. Choose the object presentation"
-                : "Current presentation: Small icons. Choose the object presentation");
+                : "Current presentation: Small icons. Choose the object presentation";
     update_command_state();
     set_status(details_mode_ ? "Details view" : "Small icons view",
                criteria_showing_
@@ -1772,7 +1746,7 @@ void Application::on_presentation_changed(const gui_forms::PresentationSettings&
 void Application::fit_preview_content(const gui_forms::Rect& bounds) {
     if (bounds.width <= 0.0 || bounds.height <= 0.0) return;
     const gui_forms::Insets padding =
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface).padding();
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface).padding.read();
     const double width = std::max(1.0, bounds.width - padding.left - padding.right);
     const double height = std::max(1.0, bounds.height - padding.top - padding.bottom);
     const gui_forms::Rect content{0.0, 0.0, width, height};
@@ -1783,17 +1757,17 @@ void Application::fit_preview_content(const gui_forms::Rect& bounds) {
     // Use one primary-font sample, never the file's full text, to budget rows.
     // Font fallback can make a row taller; the content clip remains authoritative.
     // The finite cap bounds wrapping work even in a very large inspector.
-    const gui_forms::FontSpec authored_font = text.font();
+    const gui_forms::FontSpec authored_font = text.resolved_font();
     const gui_forms::FontSpec font = text.effective_font(authored_font);
     const gui_forms::ResolvedTextLayout metrics = text.resolve_text_layout_utf8("Mg", font);
-    const double row_height = std::max(font.size, metrics.logical_size.height) * text.line_spacing();
+    const double row_height = std::max(font.size, metrics.logical_size.height) * text.line_spacing.read();
     std::size_t maximum_lines{1U};
     if (std::isfinite(row_height) && row_height > 0.0) {
         const double available_height = std::max(0.0, height - 4.0);
         const double rows = std::clamp(std::floor(available_height / row_height), 1.0, 32.0);
         maximum_lines = static_cast<std::size_t>(rows);
     }
-    text.set_maximum_lines(maximum_lines);
+    text.maximum_lines = maximum_lines;
 }
 
 void Application::fit_details_columns(const gui_forms::Rect& bounds) {
@@ -1854,7 +1828,7 @@ void Application::apply_object_sort(std::string mode, const gui_forms::ObjectSor
     } catch (...) {
         // Publication can throw after commit. The provider commits its order
         // and indicator together, so retain new intent only if it was accepted.
-        const gui_forms::ObjectDetailsSort& accepted = (*objects_).details_sort();
+        const gui_forms::ObjectDetailsSort& accepted = (*objects_).details_sort.read();
         if (accepted.column.value != sort_mode_ || accepted.direction != sort_direction_) {
             sort_mode_.swap(mode);
             sort_direction_ = previous_direction;
@@ -1870,7 +1844,7 @@ void Application::on_objects_sort_requested(const gui_forms::ObjectDetailsSort& 
         request.direction != gui_forms::ObjectSortDirection::descending) return;
     apply_object_sort(request.column.value, request.direction);
     const std::string title(sort_title(sort_mode_));
-    (*form_.file_manager_app_shell_commands_arrange_group_actions_refresh).set_text("Sort: " + title);
+    (*form_.file_manager_app_shell_commands_arrange_group_actions_refresh).text = "Sort: " + title;
     update_command_state();
     set_status("Sorted by " + title, sort_direction_ == gui_forms::ObjectSortDirection::ascending
         ? "ascending · folders first · unavailable values last"
@@ -1882,8 +1856,7 @@ void Application::set_sort_mode(std::string mode) {
     const gui_forms::ObjectSortDirection direction = mode == "modified" ? gui_forms::ObjectSortDirection::descending
                                                                        : gui_forms::ObjectSortDirection::ascending;
     apply_object_sort(std::move(mode), direction);
-    (*form_.file_manager_app_shell_commands_arrange_group_actions_refresh).set_text(
-        "Sort: " + title);
+    (*form_.file_manager_app_shell_commands_arrange_group_actions_refresh).text = "Sort: " + title;
     update_command_state();
     set_status("Sorted by " + title,
                "folders first · exact observed fields · stable name fallback");
@@ -1959,16 +1932,16 @@ void Application::update_command_state() {
     if (!command_open_) return;
     const bool files_active = !settings_open_;
     const bool correspondence_active = search_showing_ ||
-        (*correspondence_).visible();
-    const bool folder_presentation_active = files_active && (*objects_).visible() &&
-        !(*correspondence_).visible();
+        (*correspondence_).visible.read();
+    const bool folder_presentation_active = files_active && (*objects_).visible.read() &&
+        !(*correspondence_).visible.read();
     const bool one = (*objects_).selected_ids().size() == 1U;
     const std::optional<DirectoryEntry> entry = selected_entry();
     const bool mutation_ready = files_active && mutation_scope_active() &&
-        !(*rename_box_).visible() &&
+        !(*rename_box_).visible.read() &&
         !transfer_in_flight_ && !property_rename_in_flight_;
     const bool local_action_ready = files_active && local_action_scope_active() &&
-        !(*rename_box_).visible() && !transfer_in_flight_ && !property_rename_in_flight_;
+        !(*rename_box_).visible.read() && !transfer_in_flight_ && !property_rename_in_flight_;
     const std::string local_action_reason = !files_active
         ? "Return to Files before using file workspace commands"
         : !local_action_scope_active()
@@ -1984,7 +1957,7 @@ void Application::update_command_state() {
         ? "This launch is read-only"
         : !mutation_scope_active()
             ? "Copy, Move and Delete require the protected profile and its root"
-            : (*rename_box_).visible()
+            : (*rename_box_).visible.read()
                 ? "Finish or cancel the active rename first"
                 : transfer_in_flight_ || property_rename_in_flight_
                     ? "Wait for the active protected operation"
@@ -2013,9 +1986,9 @@ void Application::update_command_state() {
     (*command_cancel_copy_).set_availability_reason(copy_cancel_ready ? std::string{}
         : copy_cancel_requested ? "Waiting for the copy worker to finish cancellation"
                                 : "No cancellable copy is active");
-    (*form_.file_manager_app_shell_status_cancel_copy).set_visible(copy_active);
-    (*form_.file_manager_app_shell_status_cancel_copy).set_enabled(copy_cancel_ready);
-    (*form_.file_manager_app_shell_status_cancel_copy).set_text(copy_cancel_text);
+    (*form_.file_manager_app_shell_status_cancel_copy).visible = copy_active;
+    (*form_.file_manager_app_shell_status_cancel_copy).enabled = copy_cancel_ready;
+    (*form_.file_manager_app_shell_status_cancel_copy).text = copy_cancel_text;
     (*command_undo_).set_enabled(files_active && operations_ &&
                                undo_available_);
     (*command_delete_).set_enabled(mutation_ready && one);
@@ -2116,9 +2089,8 @@ void Application::update_command_state() {
             ? hidden_workspace_reason
             : "Select one regular file to compute SHA-256");
     (*command_checksum_).set_text(checksum_in_flight_ ? "Cancel SHA-256" : "SHA-256…");
-    (*expected_checksum_box_).set_enabled(
-        checksum_visible_ && files_active && !checksum_in_flight_ && entry &&
-        !(*entry).directory && (*entry).kind != EntryKind::symlink);
+    (*expected_checksum_box_).enabled = checksum_visible_ && files_active && !checksum_in_flight_ && entry &&
+        !(*entry).directory && (*entry).kind != EntryKind::symlink;
     (*command_terminal_).set_visible(terminal_visible_);
 #if defined(__linux__)
     (*command_terminal_).set_enabled(false);
@@ -2140,40 +2112,35 @@ void Application::update_command_state() {
     (*command_close_).set_availability_reason(request_close_
         ? std::string{} : "The native window close route is not bound yet");
 
-    (*shelf_view_button_).set_enabled(folder_presentation_active);
-    (*shelf_sort_button_).set_enabled(folder_presentation_active);
-    (*shelf_view_button_).set_accessible_description(folder_presentation_active
+    (*shelf_view_button_).enabled = folder_presentation_active;
+    (*shelf_sort_button_).enabled = folder_presentation_active;
+    (*shelf_view_button_).accessible_description = folder_presentation_active
         ? details_mode_
             ? "Current presentation: Details. Choose the object presentation"
             : "Current presentation: Small icons. Choose the object presentation"
         : correspondence_active
             ? "Folder presentation is unavailable for correspondence results"
-            : hidden_workspace_reason);
-    (*shelf_sort_button_).set_accessible_description(folder_presentation_active
+            : hidden_workspace_reason;
+    (*shelf_sort_button_).accessible_description = folder_presentation_active
         ? "Sort visible folder objects by one factual field"
         : correspondence_active
             ? "Folder sorting is unavailable for correspondence results"
-            : hidden_workspace_reason);
+            : hidden_workspace_reason;
 
-    (*form_.file_manager_app_shell_commands_selection_group_actions_copy).set_enabled(
-        mutation_ready && one);
-    (*form_.file_manager_app_shell_commands_selection_group_actions_delete).set_enabled(
-        mutation_ready && one);
-    (*form_.file_manager_app_shell_location_navigation_back).set_enabled(
-        (*command_back_).state().enabled);
-    (*form_.file_manager_app_shell_location_navigation_forward).set_enabled(
-        (*command_forward_).state().enabled);
-    (*form_.file_manager_app_shell_location_navigation_up).set_enabled(
-        (*command_up_).state().enabled);
-    (*command_focus_location_).set_enabled(files_active && !(*rename_box_).visible());
-    (*command_focus_search_).set_enabled(files_active && engine_search_available() && !(*rename_box_).visible());
+    (*form_.file_manager_app_shell_commands_selection_group_actions_copy).enabled = mutation_ready && one;
+    (*form_.file_manager_app_shell_commands_selection_group_actions_delete).enabled = mutation_ready && one;
+    (*form_.file_manager_app_shell_location_navigation_back).enabled = (*command_back_).state().enabled;
+    (*form_.file_manager_app_shell_location_navigation_forward).enabled = (*command_forward_).state().enabled;
+    (*form_.file_manager_app_shell_location_navigation_up).enabled = (*command_up_).state().enabled;
+    (*command_focus_location_).set_enabled(files_active && !(*rename_box_).visible.read());
+    (*command_focus_search_).set_enabled(files_active && engine_search_available() && !(*rename_box_).visible.read());
     (*command_focus_search_).set_availability_reason(engine_search_available()
         ? (files_active ? std::string{} : hidden_workspace_reason)
         : "Search unavailable for this root");
-    (*search_box_).set_enabled(files_active && engine_search_available());
-    (*search_box_).set_placeholder_text(engine_search_available()
+    (*search_box_).enabled = files_active && engine_search_available();
+    (*search_box_).placeholder_text = engine_search_available()
         ? "Search this subtree"
-        : "Search not configured here");
+        : "Search not configured here";
 }
 
 void Application::focus_active_object_surface() {
@@ -2189,22 +2156,22 @@ void Application::update_adaptive_preview() {
     const double height = (*form_.file_manager_app_shell).committed_arranged_bounds().height;
     const bool automatic_expansion = height == 0.0 || height >= 560.0;
     const bool expanded = selected && preview_expanded_override_.value_or(automatic_expansion);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface).set_visible(expanded);
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface).visible = expanded;
     gui_forms::Button& toggle = *form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_toggle;
-    toggle.set_enabled(selected);
-    toggle.set_text(expanded ? "Hide preview" : "Show preview");
-    toggle.set_accessible_name(expanded ? "Hide selected file preview" : "Show selected file preview");
+    toggle.enabled = selected;
+    toggle.text = expanded ? "Hide preview" : "Show preview";
+    toggle.accessible_name = expanded ? "Hide selected file preview" : "Show selected file preview";
     const double preview_height = expanded ? 260.0 : 81.0;
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview).set_minimum_size({0.0, preview_height});
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview).minimum_size = {0.0, preview_height};
     gui_forms::Rect requested = (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview).requested_bounds();
     requested.height = preview_height;
     (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview).set_requested_bounds(requested);
-    if (property_list_) (*property_list_).set_header_height(preview_height);
+    if (property_list_) (*property_list_).header_height = preview_height;
 }
 
 void Application::toggle_preview() {
     if ((*objects_).selected_ids().empty()) return;
-    const bool expanded = (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface).visible();
+    const bool expanded = (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface).visible.read();
     preview_expanded_override_ = !expanded;
     update_adaptive_preview();
 }
@@ -2218,23 +2185,23 @@ void Application::update_adaptive_layout(const gui_forms::Rect bounds) {
         if (adaptive_viewport_ != gui_forms::Size{bounds.width, bounds.height} &&
             window_ && (*window_).focused_control() == search_box_) compact_search_active_ = true;
         adaptive_viewport_ = {bounds.width, bounds.height};
-        (*form_.file_manager_app_shell_location_navigation).set_visible(bounds.width >= 720.0);
-        (*form_.file_manager_app_shell_location_path_host).set_visible(!single_field || !compact_search_active_);
-        (*form_.file_manager_app_shell_location_search_host).set_visible(!single_field || compact_search_active_);
-        (*form_.file_manager_app_shell_location).set_flow_direction(stacked
-            ? gui_forms::FlowDirection::top_down : gui_forms::FlowDirection::left_to_right);
-        (*form_.file_manager_app_shell_location).set_wrap_contents(false);
+        (*form_.file_manager_app_shell_location_navigation).visible = bounds.width >= 720.0;
+        (*form_.file_manager_app_shell_location_path_host).visible = !single_field || !compact_search_active_;
+        (*form_.file_manager_app_shell_location_search_host).visible = !single_field || compact_search_active_;
+        (*form_.file_manager_app_shell_location).flow_direction = stacked
+            ? gui_forms::FlowDirection::top_down : gui_forms::FlowDirection::left_to_right;
+        (*form_.file_manager_app_shell_location).wrap_contents = false;
         (*form_.file_manager_app_shell_location).set_flex_grow(*form_.file_manager_app_shell_location_path_host, 0.0);
         (*form_.file_manager_app_shell_location).set_flex_grow(*form_.file_manager_app_shell_location_search_host, 0.0);
         const double field_space = std::max(0.0, bounds.width - (bounds.width >= 720.0 ? 118.0 : 14.0));
         const double search_width = stacked || single_field ? field_space : std::min(465.0, field_space / 3.0);
         const double path_width = stacked || single_field ? field_space : field_space - search_width;
         (*form_.file_manager_app_shell_location_path_host).set_requested_bounds({0, 0, path_width, 30});
-        (*form_.file_manager_app_shell_location_path_host).set_maximum_size({path_width, 30});
+        (*form_.file_manager_app_shell_location_path_host).maximum_size = {path_width, 30};
         (*form_.file_manager_app_shell_location_search_host).set_requested_bounds({0, 0, search_width, 30});
-        (*form_.file_manager_app_shell_location_search_host).set_maximum_size({search_width, 30});
+        (*form_.file_manager_app_shell_location_search_host).maximum_size = {search_width, 30};
         const double location_height = stacked ? 79.0 : 42.0;
-        (*form_.file_manager_app_shell_location).set_minimum_size({0, location_height});
+        (*form_.file_manager_app_shell_location).minimum_size = {0, location_height};
         gui_forms::Rect location_bounds = (*form_.file_manager_app_shell_location).requested_bounds();
         location_bounds.height = location_height;
         (*form_.file_manager_app_shell_location).set_requested_bounds(location_bounds);
@@ -2245,8 +2212,8 @@ void Application::update_adaptive_layout(const gui_forms::Rect bounds) {
 
         double menu_width = 24.0;
         for (const gui_forms::MenuStripItemSpec& item : expanded_menu_items_) {
-            menu_width += (window_ ? (*window_).resolve_text_layout_utf8(item.text, (*menu_strip_).font()).logical_size.width
-                                  : static_cast<double>(item.text.size()) * 8.0) + 2.0 * (*menu_strip_).item_padding();
+            menu_width += (window_ ? (*window_).resolve_text_layout_utf8(item.text, (*menu_strip_).font.read()).logical_size.width
+                                  : static_cast<double>(item.text.size()) * 8.0) + 2.0 * (*menu_strip_).item_padding.read();
         }
         const bool compact = bounds.width < menu_width;
         if (compact != compact_menu_) {
@@ -2257,10 +2224,10 @@ void Application::update_adaptive_layout(const gui_forms::Rect bounds) {
                     categories.push_back({item.stable_id, gui_forms::MenuItemKind::submenu, {}, item.text, item.items});
                 }
                 (*menu_strip_).set_items({{"fm.menu.compact", "Menu", std::move(categories)}});
-                (*menu_strip_).set_selected_item_id("fm.menu.compact");
+                (*menu_strip_).selected_item_id = "fm.menu.compact";
             } else {
                 (*menu_strip_).set_items(expanded_menu_items_);
-                (*menu_strip_).set_selected_item_id("fm.menu.home");
+                (*menu_strip_).selected_item_id = "fm.menu.home";
             }
         }
         update_adaptive_preview();
@@ -2275,7 +2242,7 @@ void Application::focus_search_command() { static_cast<void>(focus_search_accele
 void Application::focus_location_command() { static_cast<void>(focus_location_accelerator()); }
 
 bool Application::focus_search_accelerator() {
-    if (!window_ || settings_open_ || (*rename_box_).visible() || !(*search_box_).enabled()) return false;
+    if (!window_ || settings_open_ || (*rename_box_).visible.read() || !(*search_box_).enabled.read()) return false;
     const std::shared_ptr<gui_forms::TextBox> editor =
         std::dynamic_pointer_cast<gui_forms::TextBox>((*window_).focused_control());
     if (editor && editor != path_box_ && editor != search_box_) return false;
@@ -2350,36 +2317,36 @@ void Application::on_breadcrumb_edit_committed(const std::string& text) { reques
 void Application::on_breadcrumb_edit_started(const std::string& text) { request_path_suggestions(text); }
 
 void Application::on_breadcrumb_edit_cancelled() {
-    (*path_box_).set_text(path_utf8(location_));
+    (*path_box_).text = path_utf8(location_);
     set_path_editing(false);
 }
 
 void Application::on_path_box_text_changed(const std::string& text) {
-    if ((*breadcrumb_).editing()) request_path_suggestions(text);
+    if ((*breadcrumb_).editing.read()) request_path_suggestions(text);
 }
 
 void Application::on_path_box_focus_observed(const bool focused) {
-    if (!focused && (*breadcrumb_).editing()) {
-        (*path_box_).set_text(path_utf8(location_));
+    if (!focused && (*breadcrumb_).editing.read()) {
+        (*path_box_).text = path_utf8(location_);
         set_path_editing(false);
     }
 }
 
 void Application::on_root_pointer_preview(const gui_forms::PointerEvent& event) {
-    if (!(*breadcrumb_).editing() ||
+    if (!(*breadcrumb_).editing.read() ||
         event.action != gui_forms::PointerAction::down ||
         event.button != gui_forms::PointerButton::primary ||
         (*breadcrumb_).absolute_bounds().contains(event.position)) {
         return;
     }
-    (*path_box_).set_text(path_utf8(location_));
+    (*path_box_).text = path_utf8(location_);
     set_path_editing(false);
 }
 
 void Application::on_search_box_committed(const std::string&) { apply_filter(); }
 
 void Application::on_search_box_cancelled() {
-    (*search_box_).set_text({});
+    (*search_box_).text = std::string{};
     apply_filter();
 }
 
@@ -2403,7 +2370,7 @@ void Application::on_objects_selection_changed(const gui_forms::ObjectSelectionC
 }
 
 void Application::on_objects_item_activated(const std::string& stable_id) {
-    (*objects_).set_selected_id(stable_id);
+    (*objects_).selected_id = stable_id;
     static_cast<void>((*command_open_).execute("fm.objects.activation"));
 }
 
@@ -2413,7 +2380,7 @@ void Application::on_objects_context_requested(const gui_forms::ObjectContextReq
         update_selection({});
         (*background_menu_).show(objects_, request.screen_position);
     } else {
-        (*objects_).set_selected_id(request.stable_id);
+        (*objects_).selected_id = request.stable_id;
         (*object_menu_).show(objects_, request.screen_position);
     }
 }
@@ -2451,25 +2418,25 @@ void Application::on_property_list_value_committed(const gui_forms::PropertyValu
 }
 
 void Application::on_correspondence_selection_changed(const gui_forms::CorrespondenceSelectionChange& change) {
-    (*objects_).set_selected_id(change.current_id);
+    (*objects_).selected_id = change.current_id;
 }
 
 void Application::on_correspondence_item_activated(const std::string& stable_id) {
-    (*correspondence_).set_selected_id(stable_id);
-    (*objects_).set_selected_id(stable_id);
+    (*correspondence_).selected_id = stable_id;
+    (*objects_).selected_id = stable_id;
     static_cast<void>((*command_open_).execute(
         "fm.correspondence.activation"));
 }
 
 void Application::on_correspondence_context_requested(const gui_forms::ObjectContextRequest& request) {
     if (request.stable_id.empty()) {
-        (*correspondence_).set_selected_id({});
+        (*correspondence_).selected_id = std::string{};
         (*objects_).clear_selection();
         update_selection({});
         (*background_menu_).show(correspondence_, request.screen_position);
     } else {
-        (*correspondence_).set_selected_id(request.stable_id);
-        (*objects_).set_selected_id(request.stable_id);
+        (*correspondence_).selected_id = request.stable_id;
+        (*objects_).selected_id = request.stable_id;
         (*object_menu_).show(correspondence_, request.screen_position);
     }
 }
@@ -2762,9 +2729,9 @@ void Application::on_path_suggestion_activated(const std::size_t index) {
     accept_path_suggestion(index);
 }
 
-void Application::on_path_suggestion_dismissed(const gui_forms::PopupDismissReason reason) {
+void Application::on_path_suggestion_dismissed(const gui_forms::OverlayDismissReason reason) {
     (void)reason;
-    (*path_box_).set_text(path_utf8(location_));
+    (*path_box_).text = path_utf8(location_);
     set_path_editing(false);
 }
 
@@ -2834,14 +2801,14 @@ void Application::on_worker_failed(const std::string& message) {
 }
 
 void Application::request_bootstrap() {
-    (*form_.file_manager_app_shell_title_service).set_text("Orchestrator · connecting");
+    (*form_.file_manager_app_shell_title_service).text = "Orchestrator · connecting";
     post_worker(BootstrapWork{shared_from_this()});
 }
 
 void Application::request_settings() {
     if (settings_loading_ || settings_apply_in_flight_) return;
     settings_loading_ = true;
-    (*form_.file_manager_app_shell_settings_heading_revision).set_text("connecting…");
+    (*form_.file_manager_app_shell_settings_heading_revision).text = "connecting…";
     post_worker(SettingsWork{shared_from_this()});
 }
 
@@ -2854,10 +2821,10 @@ void Application::request_services() {
 
 void Application::show_settings() {
     settings_open_ = true;
-    (*form_.file_manager_app_shell_commands).set_visible(false);
-    (*form_.file_manager_app_shell_location).set_visible(false);
-    (*form_.file_manager_app_shell_workspace).set_visible(false);
-    (*form_.file_manager_app_shell_settings).set_visible(true);
+    (*form_.file_manager_app_shell_commands).visible = false;
+    (*form_.file_manager_app_shell_location).visible = false;
+    (*form_.file_manager_app_shell_workspace).visible = false;
+    (*form_.file_manager_app_shell_settings).visible = true;
     if (!settings_schema_ || !settings_snapshot_) request_settings();
     if (settings_tab_ == "services" && !services_snapshot_) request_services();
     rebuild_settings_page();
@@ -2867,10 +2834,10 @@ void Application::show_settings() {
 
 void Application::hide_settings() {
     settings_open_ = false;
-    (*form_.file_manager_app_shell_settings).set_visible(false);
-    (*form_.file_manager_app_shell_commands).set_visible(true);
-    (*form_.file_manager_app_shell_location).set_visible(true);
-    (*form_.file_manager_app_shell_workspace).set_visible(true);
+    (*form_.file_manager_app_shell_settings).visible = false;
+    (*form_.file_manager_app_shell_commands).visible = true;
+    (*form_.file_manager_app_shell_location).visible = true;
+    (*form_.file_manager_app_shell_workspace).visible = true;
     update_command_state();
     focus_active_object_surface();
     set_status("Files", "direct filesystem · " +
@@ -2887,10 +2854,8 @@ void Application::hide_settings() {
 void Application::select_settings_tab(std::string tab, std::string title) {
     settings_tab_ = std::move(tab);
     update_settings_tab_state();
-    (*form_.file_manager_app_shell_settings_body_page_title).set_text(
-        std::move(title));
-    (*form_.file_manager_app_shell_settings_body_page_description).set_text(
-        settings_tab_description(settings_tab_));
+    (*form_.file_manager_app_shell_settings_body_page_title).text = std::move(title);
+    (*form_.file_manager_app_shell_settings_body_page_description).text = settings_tab_description(settings_tab_);
     if (settings_tab_ == "services") {
         request_services();
     } else {
@@ -2922,10 +2887,10 @@ void Application::update_settings_tab_state() {
         const std::shared_ptr<gui_forms::Button>& button = tab.button;
         const std::string_view id = tab.id;
         const bool active = settings_tab_ == id;
-        (*button).set_selected(active);
-        (*button).set_accessible_description(active
+        (*button).selected = active;
+        (*button).accessible_description = active
             ? "Current settings category"
-            : "Open this settings category");
+            : "Open this settings category";
         if (active && settings_tab_selected_recipes_) {
             (*button).set_visual_recipes(*settings_tab_selected_recipes_);
         } else if (!active && settings_tab_normal_recipes_) {
@@ -2939,8 +2904,7 @@ void Application::apply_settings_state(
     fileman::orchestrator::SettingsSnapshotInfo snapshot,
     std::string notice) {
     if (schema.schema_revision != snapshot.schema_revision) {
-        (*form_.file_manager_app_shell_settings_actions_status).set_text(
-            "Settings schema/value revision mismatch");
+        (*form_.file_manager_app_shell_settings_actions_status).text = "Settings schema/value revision mismatch";
         settings_schema_.reset();
         settings_snapshot_.reset();
         update_settings_actions();
@@ -2948,14 +2912,12 @@ void Application::apply_settings_state(
     }
     settings_schema_ = std::move(schema);
     settings_snapshot_ = std::move(snapshot);
-    (*form_.file_manager_app_shell_settings_heading_revision).set_text(
-        "revision " + std::to_string((*settings_snapshot_).revision) + " · " +
-        (*settings_snapshot_).recovery_provenance);
+    (*form_.file_manager_app_shell_settings_heading_revision).text = "revision " + std::to_string((*settings_snapshot_).revision) + " · " +
+        (*settings_snapshot_).recovery_provenance;
     apply_runtime_settings();
     rebuild_settings_page();
     if (!notice.empty()) {
-        (*form_.file_manager_app_shell_settings_actions_status).set_text(
-            std::move(notice));
+        (*form_.file_manager_app_shell_settings_actions_status).text = std::move(notice);
     }
     update_settings_actions();
 }
@@ -2963,11 +2925,9 @@ void Application::apply_settings_state(
 void Application::rebuild_settings_page() {
     settings_subscriptions_.clear();
     const bool services_page = settings_tab_ == "services";
-    (*form_.file_manager_app_shell_settings_actions).set_visible(!services_page);
-    (*form_.file_manager_app_shell_settings_body_page_title).set_visible(
-        !services_page);
-    (*form_.file_manager_app_shell_settings_body_page_description).set_visible(
-        !services_page);
+    (*form_.file_manager_app_shell_settings_actions).visible = !services_page;
+    (*form_.file_manager_app_shell_settings_body_page_title).visible = !services_page;
+    (*form_.file_manager_app_shell_settings_body_page_description).visible = !services_page;
     const std::shared_ptr<gui_forms::FlowLayoutPanelCompat> host = form_.file_manager_app_shell_settings_body_page_host;
     (*host).clear_children();
     settings_property_list_.reset();
@@ -2982,7 +2942,7 @@ void Application::rebuild_settings_page() {
             settings_loading_ ? "Reading the typed settings schema…"
                               : "Settings service is unavailable");
         (*message).set_requested_bounds({0, 0, 620, 34});
-        (*message).set_accessible_name("Settings state");
+        (*message).accessible_name = "Settings state";
         (*host).add_child(message);
         return;
     }
@@ -3032,11 +2992,11 @@ void Application::rebuild_settings_page() {
 
     settings_property_list_ = std::make_shared<gui_forms::PropertyList>(
         gui_forms::StableId("fm.settings.properties"));
-    (*settings_property_list_).set_accessible_name("Settings on this page");
-    (*settings_property_list_).set_label_width(210.0);
+    (*settings_property_list_).accessible_name = "Settings on this page";
+    (*settings_property_list_).label_width = 210.0;
     (*settings_property_list_).set_requested_bounds({0, 0, 720, 250});
-    (*settings_property_list_).set_minimum_size({520, 160});
-    (*settings_property_list_).set_maximum_size({4096, 250});
+    (*settings_property_list_).minimum_size = {520, 160};
+    (*settings_property_list_).maximum_size = {4096, 250};
     (*settings_property_list_).set_groups({
         {"fm.settings.group." + settings_tab_, "SETTINGS", std::move(rows)},
     });
@@ -3136,12 +3096,11 @@ void Application::rebuild_services_page() {
 
     settings_property_list_ = std::make_shared<gui_forms::PropertyList>(
         gui_forms::StableId("fm.services.properties"));
-    (*settings_property_list_).set_accessible_name(
-        "Installed service facts and admitted commands");
-    (*settings_property_list_).set_label_width(210.0);
+    (*settings_property_list_).accessible_name = "Installed service facts and admitted commands";
+    (*settings_property_list_).label_width = 210.0;
     (*settings_property_list_).set_requested_bounds({0, 0, 720, 250});
-    (*settings_property_list_).set_minimum_size({520, 160});
-    (*settings_property_list_).set_maximum_size({4096, 250});
+    (*settings_property_list_).minimum_size = {520, 160};
+    (*settings_property_list_).maximum_size = {4096, 250};
     (*settings_property_list_).set_groups(std::move(groups));
     (*host).add_child(settings_property_list_);
     (*host).set_flex_grow(*settings_property_list_, 1.0);
@@ -3168,10 +3127,10 @@ void Application::rebuild_services_page() {
                 std::shared_ptr<gui_forms::Button> button = std::make_shared<gui_forms::Button>(
                     gui_forms::StableId(row_id + ".button"), command.title);
                 (*button).set_requested_bounds({0, 0, 180, 28});
-                (*button).set_enabled(command.available && root_admitted &&
+                (*button).enabled = command.available && root_admitted &&
                                     !service_command_in_flight_ &&
-                                    !services_loading_);
-                (*button).set_accessible_description(command.effect);
+                                    !services_loading_;
+                (*button).accessible_description = command.effect;
                 (*settings_property_list_).replace_editor(row_id, button);
                 const std::optional<std::string> root = root_command
                     ? std::optional<std::string>(engine_root_id_)
@@ -3181,8 +3140,7 @@ void Application::rebuild_services_page() {
             }
         }
     }
-    (*form_.file_manager_app_shell_settings_actions_status).set_text(
-        service_notice_);
+    (*form_.file_manager_app_shell_settings_actions_status).text = service_notice_;
 }
 
 bool Application::confirm_service_command(const std::string_view service_id,
@@ -3246,8 +3204,7 @@ void Application::cancel_settings_edits() {
     if (settings_apply_in_flight_) return;
     pending_settings_.clear();
     rebuild_settings_page();
-    (*form_.file_manager_app_shell_settings_actions_status).set_text(
-        "Pending changes cancelled");
+    (*form_.file_manager_app_shell_settings_actions_status).text = "Pending changes cancelled";
 }
 
 void Application::reset_settings_page() {
@@ -3274,13 +3231,11 @@ void Application::reset_settings_page() {
     }
     if (!changed) {
         update_settings_actions();
-        (*form_.file_manager_app_shell_settings_actions_status).set_text(
-            "Page values already match declared defaults");
+        (*form_.file_manager_app_shell_settings_actions_status).text = "Page values already match declared defaults";
         return;
     }
     rebuild_settings_page();
-    (*form_.file_manager_app_shell_settings_actions_status).set_text(
-        "Page defaults staged · Apply commits them");
+    (*form_.file_manager_app_shell_settings_actions_status).text = "Page defaults staged · Apply commits them";
 }
 
 void Application::apply_settings_changes() {
@@ -3297,8 +3252,7 @@ void Application::apply_settings_changes() {
     settings_apply_in_flight_ = true;
     update_settings_actions();
     rebuild_settings_page();
-    (*form_.file_manager_app_shell_settings_actions_status).set_text(
-        "Applying revision " + std::to_string(revision) + "…");
+    (*form_.file_manager_app_shell_settings_actions_status).text = "Applying revision " + std::to_string(revision) + "…";
     post_worker(SettingsCommitWork{shared_from_this(), revision, std::move(changes)});
 }
 
@@ -3320,10 +3274,8 @@ void Application::update_settings_actions() {
     const bool ready = settings_schema_.has_value() &&
         settings_snapshot_.has_value() && !settings_loading_ &&
         !settings_apply_in_flight_ && settings_tab_ != "services";
-    (*form_.file_manager_app_shell_settings_actions_apply).set_enabled(
-        ready && !pending_settings_.empty());
-    (*form_.file_manager_app_shell_settings_actions_cancel).set_enabled(
-        ready && !pending_settings_.empty());
+    (*form_.file_manager_app_shell_settings_actions_apply).enabled = ready && !pending_settings_.empty();
+    (*form_.file_manager_app_shell_settings_actions_cancel).enabled = ready && !pending_settings_.empty();
     bool page_has_available = false;
     bool page_differs_from_default = false;
     if (ready) {
@@ -3345,23 +3297,21 @@ void Application::update_settings_actions() {
         }
     }
     const bool reset_ready = ready && page_differs_from_default;
-    (*form_.file_manager_app_shell_settings_actions_reset).set_enabled(reset_ready);
-    (*form_.file_manager_app_shell_settings_actions_reset).set_accessible_description(reset_ready
+    (*form_.file_manager_app_shell_settings_actions_reset).enabled = reset_ready;
+    (*form_.file_manager_app_shell_settings_actions_reset).accessible_description = reset_ready
             ? "Stage declared defaults for the current settings page"
             : !ready
                 ? "Settings values are not ready"
                 : !page_has_available
                     ? "This page has no available settings to reset"
-                    : "Page values already match declared defaults");
+                    : "Page values already match declared defaults";
     if (ready && !pending_settings_.empty()) {
-        (*form_.file_manager_app_shell_settings_actions_status).set_text(
-            std::to_string(pending_settings_.size()) +
+        (*form_.file_manager_app_shell_settings_actions_status).text = std::to_string(pending_settings_.size()) +
             (pending_settings_.size() == 1 ? " pending change"
-                                           : " pending changes"));
+                                           : " pending changes");
     } else if (ready &&
-               (*form_.file_manager_app_shell_settings_actions_status).text().empty()) {
-        (*form_.file_manager_app_shell_settings_actions_status).set_text(
-            "No pending changes");
+               (*form_.file_manager_app_shell_settings_actions_status).text.read().empty()) {
+        (*form_.file_manager_app_shell_settings_actions_status).text = "No pending changes";
     }
 }
 
@@ -3381,12 +3331,12 @@ void Application::apply_runtime_settings() {
     const std::string density = setting_as<std::string>(
         *settings_snapshot_, "appearance.density").value_or("comfortable");
     const bool compact = density == "compact";
-    (*tree_).set_item_height(compact ? 26.0 : 28.0);
-    (*objects_).set_icon_cell_size(compact ? gui_forms::Size{104.0, 86.0}
-                                        : gui_forms::Size{112.0, 92.0});
-    (*objects_).set_details_row_height(compact ? 28.0 : 30.0);
-    (*correspondence_).set_compact_height(compact ? 41.0 : 45.0);
-    (*correspondence_).set_expanded_height(compact ? 103.0 : 118.0);
+    (*tree_).item_height = compact ? 26.0 : 28.0;
+    (*objects_).icon_cell_size = compact ? gui_forms::Size{104.0, 86.0}
+                                        : gui_forms::Size{112.0, 92.0};
+    (*objects_).details_row_height = compact ? 28.0 : 30.0;
+    (*correspondence_).compact_height = compact ? 41.0 : 45.0;
+    (*correspondence_).expanded_height = compact ? 103.0 : 118.0;
     if (window_) {
         gui_forms::PresentationSettings presentation = (*window_).presentation_settings();
         presentation.text_scale = static_cast<double>(setting_as<std::uint64_t>(
@@ -3396,9 +3346,9 @@ void Application::apply_runtime_settings() {
             *settings_snapshot_, "appearance.reduce_motion").value_or(false);
         (*window_).set_presentation_settings(presentation);
     }
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).set_visible(checksum_visible_);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_expected_host).set_visible(checksum_visible_);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_terminal).set_visible(terminal_visible_);
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).visible = checksum_visible_;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_expected_host).visible = checksum_visible_;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_terminal).visible = terminal_visible_;
     const std::string default_view = setting_as<std::string>(
         *settings_snapshot_, "navigation.default_view").value_or("icons");
     set_view_mode(default_view == "details"
@@ -3417,7 +3367,7 @@ void Application::request_navigation(std::filesystem::path path,
     const std::optional<NavigationTarget> target = resolve_navigation_target(
         navigation_roots_, location_, home_root_, path);
     if (!target) {
-        (*path_box_).set_text(path_utf8(location_));
+        (*path_box_).text = path_utf8(location_);
         set_path_editing(false);
         set_status("Location not admitted",
                    "read-only roots are Home, Volumes, and explicit launch roots");
@@ -3434,11 +3384,11 @@ void Application::request_navigation(std::filesystem::path path,
     search_cursor_.reset();
     criteria_cursor_.reset();
     search_order_.clear();
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).set_enabled(false);
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).enabled = false;
     if (search_showing_) {
         search_showing_ = false;
         filter_.clear();
-        (*search_box_).set_text({});
+        (*search_box_).text = std::string{};
     }
     if (criteria_showing_) criteria_showing_ = false;
     set_path_editing(false);
@@ -3479,33 +3429,31 @@ void Application::apply_directory(DirectorySnapshot snapshot,
     applied_generation_ = snapshot.generation;
     if (!snapshot.available()) {
         created_folder_rename_.reset();
-        (*path_box_).set_text(path_utf8(location_));
+        (*path_box_).text = path_utf8(location_);
         set_status("Location unavailable", snapshot.error);
         return;
     }
     const bool returning_from_virtual_surface =
-        (*correspondence_).effectively_visible() || (*criteria_console_).visible();
-    const bool preserve_location_edit = created_folder_rename_ && (*breadcrumb_).editing() &&
+        (*correspondence_).effectively_visible() || (*criteria_console_).visible.read();
+    const bool preserve_location_edit = created_folder_rename_ && (*breadcrumb_).editing.read() &&
         window_ && (*window_).focused_control() == path_box_;
     // The snapshot is also the authoritative cache input for rebuild_tree()
     // below. Preserve its paths until that retained model has consumed them.
     location_ = snapshot.location;
     navigation_root_ = snapshot.root;
     if (!preserve_location_edit) {
-        (*path_box_).set_text(path_utf8(location_));
+        (*path_box_).text = path_utf8(location_);
         rebuild_breadcrumb();
     }
     (*correspondence_).set_items({});
-    (*correspondence_).set_visible(false);
-    (*criteria_console_).set_visible(false);
-    (*objects_).set_visible(true);
-    (*form_.file_manager_app_shell_workspace_selection_content_heading).set_visible(false);
-    (*form_.file_manager_app_shell_workspace_selection_content_heading).set_minimum_size({0, 0});
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_copy_title).set_text(
-        leaf_name(location_));
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_count).set_text(
-        std::to_string(snapshot.entries.size()) +
-        (snapshot.entries.size() == 1 ? " object" : " objects"));
+    (*correspondence_).visible = false;
+    (*criteria_console_).visible = false;
+    (*objects_).visible = true;
+    (*form_.file_manager_app_shell_workspace_selection_content_heading).visible = false;
+    (*form_.file_manager_app_shell_workspace_selection_content_heading).minimum_size = {0, 0};
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_copy_title).text = leaf_name(location_);
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_count).text = std::to_string(snapshot.entries.size()) +
+        (snapshot.entries.size() == 1 ? " object" : " objects");
 
     if (add_history) {
         if (!history_.empty() && history_[history_index_] == location_) {
@@ -3523,7 +3471,7 @@ void Application::apply_directory(DirectorySnapshot snapshot,
 
     const std::vector<std::string> previous_selection(
         (*objects_).selected_ids().begin(), (*objects_).selected_ids().end());
-    const std::string previous_primary((*objects_).selected_id());
+    const std::string previous_primary((*objects_).selected_id.read());
     entries_.clear();
     search_sources_.clear();
     std::vector<gui_forms::ObjectViewItem> items{};
@@ -3551,7 +3499,7 @@ void Application::apply_directory(DirectorySnapshot snapshot,
         if (entries_.contains(stable_id)) retained_selection.push_back(stable_id);
     }
     if (!pending_selection_id.empty()) {
-        (*objects_).set_selected_id(pending_selection_id);
+        (*objects_).selected_id = pending_selection_id;
         pending_selection_identity_.reset();
     } else if (!retained_selection.empty()) {
         (*objects_).set_selected_ids(std::move(retained_selection));
@@ -3563,20 +3511,16 @@ void Application::apply_directory(DirectorySnapshot snapshot,
     // The new snapshot can still change the name, facts and preview revision.
     const std::span<const std::string> current_selection = (*objects_).selected_ids();
     const bool selection_unchanged = !previous_primary.empty() &&
-        previous_primary == (*objects_).selected_id() &&
+        previous_primary == (*objects_).selected_id.read() &&
         std::equal(previous_selection.begin(), previous_selection.end(),
             current_selection.begin(), current_selection.end());
     if (selection_unchanged) update_selection(previous_primary);
     rebuild_tree(snapshot);
 
-    (*form_.file_manager_app_shell_location_navigation_back).set_enabled(
-        !history_.empty() && history_index_ > 0);
-    (*form_.file_manager_app_shell_location_navigation_forward).set_enabled(
-        !history_.empty() && history_index_ + 1 < history_.size());
-    (*form_.file_manager_app_shell_location_navigation_up).set_enabled(
-        location_ != navigation_root_);
-    (*form_.file_manager_app_shell_workspace_sidebar_parent).set_enabled(
-        location_ != navigation_root_);
+    (*form_.file_manager_app_shell_location_navigation_back).enabled = !history_.empty() && history_index_ > 0;
+    (*form_.file_manager_app_shell_location_navigation_forward).enabled = !history_.empty() && history_index_ + 1 < history_.size();
+    (*form_.file_manager_app_shell_location_navigation_up).enabled = location_ != navigation_root_;
+    (*form_.file_manager_app_shell_workspace_sidebar_parent).enabled = location_ != navigation_root_;
     update_mutation_controls();
     update_command_state();
     if (returning_from_virtual_surface) focus_active_object_surface();
@@ -3587,7 +3531,7 @@ void Application::apply_directory(DirectorySnapshot snapshot,
         const std::optional<DirectoryEntry> selected = selected_entry();
         if (pending.navigation_generation == snapshot.generation &&
             pending.search_generation == search_generation_.load() &&
-            !settings_open_ && !(*rename_box_).visible() && !transfer_in_flight_ &&
+            !settings_open_ && !(*rename_box_).visible.read() && !transfer_in_flight_ &&
             !property_rename_in_flight_ && focused_is_not_text_editor() && selected &&
             (*selected).identity == pending.identity) {
             begin_rename();
@@ -3620,10 +3564,9 @@ void Application::rebuild_tree(const DirectorySnapshot& snapshot) {
     tree_directory_entries_[path_generic_utf8(snapshot.location)] = snapshot.entries;
     tree_locations_.clear();
     const std::string mode_label = navigation_label(tree_root_mode_);
-    (*tree_root_mode_button_).set_text(mode_label);
-    (*tree_root_mode_button_).set_accessible_description(
-        "Folder tree root: " + path_utf8(tree_root_mode_) +
-        ". Choose another available root");
+    (*tree_root_mode_button_).text = mode_label;
+    (*tree_root_mode_button_).accessible_description = "Folder tree root: " + path_utf8(tree_root_mode_) +
+        ". Choose another available root";
     (*command_tree_home_).set_checked(tree_root_mode_ == home_root_);
     if (command_tree_volumes_) {
         (*command_tree_volumes_).set_checked(
@@ -3666,7 +3609,7 @@ void Application::rebuild_tree(const DirectorySnapshot& snapshot) {
     tree_model_syncing_ = true;
     try {
         (*tree_).set_items(std::move(items));
-        (*tree_).set_selected_id(selected_id);
+        (*tree_).selected_id = selected_id;
     } catch (...) {
         tree_model_syncing_ = false;
         throw;
@@ -3749,14 +3692,14 @@ void Application::toggle_view_mode() {
 }
 
 void Application::apply_filter() {
-    filter_ = std::string((*search_box_).text());
+    filter_ = std::string((*search_box_).text.read());
     if (filter_.empty()) {
         request_navigation(location_, false);
     } else {
         criteria_showing_ = false;
         criteria_loading_ = false;
         criteria_cursor_.reset();
-        (*criteria_console_).set_visible(false);
+        (*criteria_console_).visible = false;
         request_engine_search();
     }
 }
@@ -3781,7 +3724,7 @@ void Application::show_criteria() {
 
 void Application::prepare_criteria_surface() {
     filter_.clear();
-    (*search_box_).set_text({});
+    (*search_box_).text = std::string{};
     search_showing_ = false;
     search_loading_ = false;
     search_cursor_.reset();
@@ -3790,19 +3733,17 @@ void Application::prepare_criteria_surface() {
     entries_.clear();
     search_sources_.clear();
     (*correspondence_).set_items({});
-    (*correspondence_).set_visible(false);
+    (*correspondence_).visible = false;
     (*objects_).set_items({});
     (*objects_).clear_selection();
     update_selection({});
-    (*objects_).set_visible(true);
+    (*objects_).visible = true;
     criteria_showing_ = true;
-    (*criteria_console_).set_visible(true);
-    (*form_.file_manager_app_shell_workspace_selection_content_heading).set_minimum_size({0, 27});
-    (*form_.file_manager_app_shell_workspace_selection_content_heading).set_visible(true);
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_copy_title).set_text(
-        "Criteria · " + leaf_name(location_));
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_count).set_text(
-        "waiting for committed catalogue");
+    (*criteria_console_).visible = true;
+    (*form_.file_manager_app_shell_workspace_selection_content_heading).minimum_size = {0, 27};
+    (*form_.file_manager_app_shell_workspace_selection_content_heading).visible = true;
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_copy_title).text = "Criteria · " + leaf_name(location_);
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_count).text = "waiting for committed catalogue";
     update_criteria_action_state();
     update_mutation_controls();
     update_command_state();
@@ -3838,17 +3779,15 @@ void Application::update_criteria_action_state() {
     const std::size_t enabled = static_cast<std::size_t>(std::count_if(
         modules.begin(), modules.end(),
         module_enabled));
-    (*criteria_action_state_).set_text(
-        std::to_string(enabled) +
+    (*criteria_action_state_).text = std::to_string(enabled) +
         (enabled == 1U ? " exact filter" : " exact filters") +
-        " · catalogue only");
-    (*criteria_action_state_).set_accessible_description(
-        "No content, plugin, fuzzy, or live-filesystem predicate is active");
+        " · catalogue only";
+    (*criteria_action_state_).accessible_description = "No content, plugin, fuzzy, or live-filesystem predicate is active";
     const bool all_present = modules.size() >= 3U;
-    (*criteria_add_button_).set_enabled(!all_present);
-    (*criteria_add_button_).set_accessible_description(all_present
+    (*criteria_add_button_).enabled = !all_present;
+    (*criteria_add_button_).accessible_description = all_present
         ? "All three admitted intrinsic metadata modules are already present"
-        : "Add the next missing Kind, Modified, or Size module");
+        : "Add the next missing Kind, Modified, or Size module";
 }
 
 std::optional<std::vector<fileman::orchestrator::SearchExactFilter>>
@@ -3938,9 +3877,8 @@ void Application::request_engine_criteria(const bool next_page) {
         (*objects_).set_items({});
         (*objects_).clear_selection();
         update_selection({});
-        (*form_.file_manager_app_shell_workspace_selection_content_heading_count).set_text(
-            "invalid or disabled criteria");
-        (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).set_enabled(false);
+        (*form_.file_manager_app_shell_workspace_selection_content_heading_count).text = "invalid or disabled criteria";
+        (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).enabled = false;
         update_command_state();
         set_status("Criteria not applied",
                    "enable at least one locally valid exact metadata filter");
@@ -3952,7 +3890,7 @@ void Application::request_engine_criteria(const bool next_page) {
         return;
     }
     criteria_loading_ = true;
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).set_enabled(false);
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).enabled = false;
     update_command_state();
     const std::string engine_root_id = engine_root_id_;
     std::string relative = path_generic_utf8(std::filesystem::relative(location_, protected_root_));
@@ -3991,7 +3929,7 @@ void Application::request_engine_search(const bool next_page) {
         search_order_.clear();
     }
     search_loading_ = true;
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).set_enabled(false);
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).enabled = false;
     update_command_state();
     const std::string engine_root_id = engine_root_id_;
     std::string relative = path_generic_utf8(std::filesystem::relative(location_, protected_root_));
@@ -4019,7 +3957,7 @@ void Application::apply_engine_criteria(
     criteria_loading_ = false;
     if (page.source != "catalogue") {
         criteria_cursor_.reset();
-        (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).set_enabled(false);
+        (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).enabled = false;
         update_command_state();
         set_status("Criteria source refused",
                    "filtered virtual folders require a committed catalogue; live fallback was not accepted");
@@ -4066,9 +4004,9 @@ void Application::apply_engine_criteria(
     }
     publish_object_items(std::move(items));
     (*correspondence_).set_items({});
-    (*correspondence_).set_visible(false);
-    (*objects_).set_visible(true);
-    (*criteria_console_).set_visible(true);
+    (*correspondence_).visible = false;
+    (*objects_).visible = true;
+    (*criteria_console_).visible = true;
     std::vector<std::string> retained_selection{};
     for (const std::string& stable_id : previous_selection) {
         if (entries_.contains(stable_id)) retained_selection.push_back(stable_id);
@@ -4080,15 +4018,12 @@ void Application::apply_engine_criteria(
         update_selection({});
     }
     criteria_cursor_ = std::move(page.cursor);
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).set_enabled(!page.complete && criteria_cursor_.has_value());
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_copy_title).set_text(
-        "Criteria · " + leaf_name(location_));
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_count).set_text(
-        std::to_string(entries_.size()) +
-        (entries_.size() == 1U ? " object" : " objects"));
-    (*criteria_title_).set_text(
-        "CURRENT SUBTREE   ·   EXACT VIRTUAL FOLDER   ·   CATALOGUE GENERATION " +
-        (page.generation ? std::to_string(*page.generation) : "UNREPORTED"));
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).enabled = !page.complete && criteria_cursor_.has_value();
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_copy_title).text = "Criteria · " + leaf_name(location_);
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_count).text = std::to_string(entries_.size()) +
+        (entries_.size() == 1U ? " object" : " objects");
+    (*criteria_title_).text = "CURRENT SUBTREE   ·   EXACT VIRTUAL FOLDER   ·   CATALOGUE GENERATION " +
+        (page.generation ? std::to_string(*page.generation) : "UNREPORTED");
     update_mutation_controls();
     update_command_state();
     std::string provenance = "installed Engine catalogue";
@@ -4119,7 +4054,7 @@ void Application::apply_engine_search(
     const std::uint64_t generation,
     const bool append) {
     if (prepared.cancelled || stopping_.load() || generation != search_generation_.load() ||
-        std::string((*search_box_).text()) != query) return;
+        std::string((*search_box_).text.read()) != query) return;
     fileman::orchestrator::SearchPageInfo& page = prepared.page;
     search_loading_ = false;
     search_showing_ = true;
@@ -4186,30 +4121,27 @@ void Application::apply_engine_search(
     }
     publish_object_items(std::move(items));
     (*correspondence_).set_items(std::move(correspondence_items));
-    (*objects_).set_visible(false);
-    (*correspondence_).set_visible(true);
-    (*form_.file_manager_app_shell_workspace_selection_content_heading).set_minimum_size({0, 27});
-    (*form_.file_manager_app_shell_workspace_selection_content_heading).set_visible(true);
+    (*objects_).visible = false;
+    (*correspondence_).visible = true;
+    (*form_.file_manager_app_shell_workspace_selection_content_heading).minimum_size = {0, 27};
+    (*form_.file_manager_app_shell_workspace_selection_content_heading).visible = true;
     std::vector<std::string> retained_selection{};
     for (const std::string& stable_id : previous_selection) {
         if (entries_.contains(stable_id)) retained_selection.push_back(stable_id);
     }
     if (!retained_selection.empty()) {
         (*objects_).set_selected_ids(std::move(retained_selection));
-        (*correspondence_).set_selected_id((*objects_).selected_id());
+        (*correspondence_).selected_id = (*objects_).selected_id.read();
     } else {
         (*objects_).clear_selection();
-        (*correspondence_).set_selected_id({});
+        (*correspondence_).selected_id = std::string{};
         update_selection({});
     }
     search_cursor_ = std::move(page.cursor);
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).set_enabled(
-        !page.complete && search_cursor_.has_value());
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_copy_title).set_text(
-        "Search · " + query);
-    (*form_.file_manager_app_shell_workspace_selection_content_heading_count).set_text(
-        std::to_string(entries_.size()) +
-        (entries_.size() == 1 ? " result" : " results"));
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_more_results).enabled = !page.complete && search_cursor_.has_value();
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_copy_title).text = "Search · " + query;
+    (*form_.file_manager_app_shell_workspace_selection_content_heading_count).text = std::to_string(entries_.size()) +
+        (entries_.size() == 1 ? " result" : " results");
     update_mutation_controls();
     update_command_state();
     std::string provenance = page.source == "catalogue"
@@ -4246,11 +4178,11 @@ void Application::reset_preview() {
         preview_image_id_ = {};
     }
     (*preview_picture_).clear_image();
-    (*preview_picture_).set_visible(false);
-    (*preview_text_).set_text({});
-    (*preview_text_).set_visible(false);
-    (*preview_house_icon_).set_visible(false);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).set_visible(true);
+    (*preview_picture_).visible = false;
+    (*preview_text_).text = std::string{};
+    (*preview_text_).visible = false;
+    (*preview_house_icon_).visible = false;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).visible = true;
 }
 
 void Application::request_preview(const DirectoryEntry& entry) {
@@ -4259,14 +4191,12 @@ void Application::request_preview(const DirectoryEntry& entry) {
     reset_preview();
     (*preview_house_icon_).set_image_key(
         std::string(house_art::object_key(entry.kind)));
-    (*preview_house_icon_).set_accessible_name(
-        kind_text(entry) + " material icon");
-    (*preview_house_icon_).set_visible(true);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).set_visible(false);
+    (*preview_house_icon_).accessible_name = kind_text(entry) + " material icon";
+    (*preview_house_icon_).visible = true;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).visible = false;
     if (!builtin_previews_enabled_) {
         preview_state_ = PreviewState::ready;
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).set_text(
-            kind_text(entry) + " · built-in preview disabled");
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).text = kind_text(entry) + " · built-in preview disabled";
         return;
     }
     if (entry.directory || entry.kind == EntryKind::symlink) {
@@ -4275,12 +4205,11 @@ void Application::request_preview(const DirectoryEntry& entry) {
     }
     if (!(*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface).effectively_visible()) {
         preview_state_ = PreviewState::deferred;
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).set_text(kind_text(entry));
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).text = kind_text(entry);
         return;
     }
     preview_state_ = PreviewState::pending;
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).set_text(
-        kind_text(entry) + " · loading preview…");
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).text = kind_text(entry) + " · loading preview…";
     const std::filesystem::path root = navigation_root_;
     post_worker(PreviewWork{shared_from_this(), root, entry, generation});
 }
@@ -4301,7 +4230,7 @@ void Application::update_preview_demand() {
         preview_state_ = PreviewState::deferred;
         const std::optional<DirectoryEntry> selected = selected_entry();
         if (selected) {
-            (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).set_text(kind_text(*selected));
+            (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).text = kind_text(*selected);
         }
     } else if (visible && preview_state_ == PreviewState::deferred) {
         const std::optional<DirectoryEntry> selected = selected_entry();
@@ -4334,22 +4263,20 @@ void Application::apply_preview(PreviewResult result, std::string stable_id,
         } else if (result.text_truncated) {
             coverage = "Text excerpt · 64 KiB limit";
         }
-        (*preview_text_).set_text(std::move(result.text_utf8));
-        (*preview_text_).set_visible(true);
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).set_visible(false);
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).set_text(
-            std::move(coverage));
+        (*preview_text_).text = std::move(result.text_utf8);
+        (*preview_text_).visible = true;
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).visible = false;
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).text = std::move(coverage);
         return;
     }
     if (result.kind == PreviewKind::png && window_) {
         const gui_forms::ImageLoadResult loaded = (*window_).load_png(result.png_bytes);
         if (loaded) {
             preview_image_id_ = loaded.image;
-            (*preview_picture_).set_image(loaded.image);
-            (*preview_picture_).set_visible(true);
-            (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).set_visible(false);
-            (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).set_text(
-                "Image · bounded PNG preview");
+            (*preview_picture_).image = loaded.image;
+            (*preview_picture_).visible = true;
+            (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).visible = false;
+            (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).text = "Image · bounded PNG preview";
             return;
         }
         result.code = "png-resource-rejected";
@@ -4357,11 +4284,10 @@ void Application::apply_preview(PreviewResult result, std::string stable_id,
         result.message = "This PNG could not be displayed. Reason: ";
         result.message.append(reason);
     }
-    (*preview_text_).set_text(result.message);
-    (*preview_text_).set_visible(true);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).set_visible(false);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).set_text(
-        kind_text(*selected) + " · preview unavailable");
+    (*preview_text_).text = result.message;
+    (*preview_text_).visible = true;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).visible = false;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).text = kind_text(*selected) + " · preview unavailable";
 }
 
 void Application::update_selection(const std::string_view stable_id) {
@@ -4371,26 +4297,24 @@ void Application::update_selection(const std::string_view stable_id) {
     preview_state_ = PreviewState::empty;
     reset_preview();
     update_adaptive_preview();
-    (*property_list_).set_visible(!(*objects_).selected_ids().empty());
+    (*property_list_).visible = !(*objects_).selected_ids().empty();
     const detail::SelectionSummary summary = detail::summarize_selection(
         entries_, (*objects_).selected_ids());
     update_browsing_status(summary);
     pending_delete_id_.reset();
     (*property_list_).set_value("fm.property.expected-sha256", {});
-    if ((*rename_box_).visible()) cancel_rename();
+    if ((*rename_box_).visible.read()) cancel_rename();
     if (checksum_in_flight_) {
         checksum_generation_.fetch_add(1);
         checksum_in_flight_ = false;
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).set_text("SHA-256");
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).text = "SHA-256";
     }
     update_mutation_controls();
     if ((*objects_).selected_ids().size() > 1U) {
         const std::size_t count = (*objects_).selected_ids().size();
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).set_text("MULTI");
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_name).set_text(
-            std::to_string(count) + " objects selected");
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).set_text(
-            detail::selection_count_text(summary));
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).text = "MULTI";
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_name).text = std::to_string(count) + " objects selected";
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).text = detail::selection_count_text(summary);
         const std::string size = detail::selection_size_text(summary);
         std::string kind{"Multiple kinds"};
         if (summary.unavailable_entries > 0U) kind = "Some types unavailable";
@@ -4404,7 +4328,7 @@ void Application::update_selection(const std::string_view stable_id) {
             ? "Multiple selected paths" : path_utf8(location_);
         (*property_list_).set_value("fm.property.name", std::to_string(count) + " selected objects");
         if (const gui_forms::Control::Ptr editor = (*property_list_).editor("fm.property.name")) {
-            (*editor).set_enabled(false);
+            (*editor).enabled = false;
         }
         (*property_list_).set_value("fm.property.kind", kind);
         (*property_list_).set_value("fm.property.location", location);
@@ -4415,14 +4339,12 @@ void Application::update_selection(const std::string_view stable_id) {
     }
     const EntryMap::const_iterator found = entries_.find(std::string(stable_id));
     if (found == entries_.end()) {
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).set_text("—");
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_name).set_text(
-            "Nothing selected");
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).set_text(
-            "Choose an item to inspect it");
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_surface_glyph).text = "—";
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_name).text = "Nothing selected";
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).text = "Choose an item to inspect it";
         (*property_list_).set_value("fm.property.name", "—");
         if (const gui_forms::Control::Ptr editor = (*property_list_).editor("fm.property.name")) {
-            (*editor).set_enabled(false);
+            (*editor).enabled = false;
         }
         (*property_list_).set_value("fm.property.kind", "—");
         (*property_list_).set_value("fm.property.location", "—");
@@ -4432,9 +4354,8 @@ void Application::update_selection(const std::string_view stable_id) {
         return;
     }
     const DirectoryEntry& entry = (*found).second;
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_name).set_text(entry.name);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).set_text(
-        kind_text(entry));
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_name).text = entry.name;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_preview_kind).text = kind_text(entry);
     (*property_list_).set_value("fm.property.name", entry.name);
     (*property_list_).set_value("fm.property.kind", kind_text(entry));
     (*property_list_).set_value("fm.property.location", path_utf8(entry.path));
@@ -4447,39 +4368,31 @@ void Application::update_selection(const std::string_view stable_id) {
 void Application::update_mutation_controls() {
     const bool one_selected = (*objects_).selected_ids().size() == 1;
     const std::optional<DirectoryEntry> entry = selected_entry();
-    const bool available = mutation_scope_active() && !(*rename_box_).visible() &&
+    const bool available = mutation_scope_active() && !(*rename_box_).visible.read() &&
         !transfer_in_flight_ && !property_rename_in_flight_;
     const bool local_available = !settings_open_ && local_action_scope_active() &&
-        !(*rename_box_).visible() && !transfer_in_flight_ && !property_rename_in_flight_;
+        !(*rename_box_).visible.read() && !transfer_in_flight_ && !property_rename_in_flight_;
     if (const gui_forms::Control::Ptr editor = (*property_list_).editor("fm.property.name")) {
-        (*editor).set_enabled(local_available && one_selected);
+        (*editor).enabled = local_available && one_selected;
     }
-    (*form_.file_manager_app_shell_commands_rename).set_enabled(
-        local_available && one_selected);
-    (*form_.file_manager_app_shell_commands_new_folder).set_enabled(local_available);
-    (*form_.file_manager_app_shell_commands_selection_group_actions_copy).set_enabled(
-        available && one_selected);
-    (*form_.file_manager_app_shell_commands_move).set_enabled(
-        available && one_selected);
-    (*form_.file_manager_app_shell_commands_paste).set_enabled(
-        available && pending_transfer_.has_value() &&
-        (*pending_transfer_).entry.path.parent_path() != location_);
-    (*form_.file_manager_app_shell_commands_selection_group_actions_delete).set_enabled(
-        available && one_selected);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_open).set_enabled(
-        entry.has_value() && (*entry).kind != EntryKind::symlink);
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).set_enabled(
-        checksum_visible_ && (checksum_in_flight_ ||
+    (*form_.file_manager_app_shell_commands_rename).enabled = local_available && one_selected;
+    (*form_.file_manager_app_shell_commands_new_folder).enabled = local_available;
+    (*form_.file_manager_app_shell_commands_selection_group_actions_copy).enabled = available && one_selected;
+    (*form_.file_manager_app_shell_commands_move).enabled = available && one_selected;
+    (*form_.file_manager_app_shell_commands_paste).enabled = available && pending_transfer_.has_value() &&
+        (*pending_transfer_).entry.path.parent_path() != location_;
+    (*form_.file_manager_app_shell_commands_selection_group_actions_delete).enabled = available && one_selected;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_open).enabled = entry.has_value() && (*entry).kind != EntryKind::symlink;
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).enabled = checksum_visible_ && (checksum_in_flight_ ||
         (entry.has_value() && !(*entry).directory &&
-         (*entry).kind != EntryKind::symlink)));
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_terminal).set_enabled(
+         (*entry).kind != EntryKind::symlink));
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_terminal).enabled =
 #if defined(__linux__)
-        false);
+        false;
 #else
-        terminal_visible_);
+        terminal_visible_;
 #endif
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_copy_path).set_enabled(
-        true);
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_copy_path).enabled = true;
     update_command_state();
 }
 
@@ -4487,7 +4400,7 @@ void Application::request_checksum() {
     if (checksum_in_flight_) {
         checksum_generation_.fetch_add(1);
         checksum_in_flight_ = false;
-        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).set_text("SHA-256");
+        (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).text = "SHA-256";
         update_mutation_controls();
         set_status("Checksum cancellation requested",
                    "no partial digest will be published");
@@ -4495,10 +4408,10 @@ void Application::request_checksum() {
     }
     const std::optional<DirectoryEntry> entry = selected_entry();
     if (!entry || (*entry).directory || (*entry).kind == EntryKind::symlink) return;
-    const std::string expected = std::string((*expected_checksum_box_).text());
+    const std::string expected = std::string((*expected_checksum_box_).text.read());
     const std::uint64_t generation = checksum_generation_.fetch_add(1) + 1U;
     checksum_in_flight_ = true;
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).set_text("Cancel hash");
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).text = "Cancel hash";
     update_mutation_controls();
     set_status("Computing SHA-256 · " + (*entry).name,
                "bounded 256 KiB stream · stable revision required");
@@ -4510,7 +4423,7 @@ void Application::apply_checksum(ChecksumResult result, std::string expected,
                                  const std::uint64_t generation) {
     if (generation != checksum_generation_.load()) return;
     checksum_in_flight_ = false;
-    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).set_text("SHA-256");
+    (*form_.file_manager_app_shell_workspace_selection_inspector_facts_commands_checksum).text = "SHA-256";
     update_mutation_controls();
     if (!result.succeeded()) {
         set_status(result.terminal == ChecksumTerminal::cancelled
@@ -4703,7 +4616,7 @@ void Application::apply_created_folder(OperationResult result, const CreateFolde
     const bool context_current = context.navigation_generation == requested_generation_.load() &&
         context.search_generation == search_generation_.load() &&
         context.request_generation == create_folder_request_generation_ &&
-        parent == location_ && !settings_open_ && !(*rename_box_).visible() &&
+        parent == location_ && !settings_open_ && !(*rename_box_).visible.read() &&
         !transfer_in_flight_ && !property_rename_in_flight_ && focused_is_not_text_editor();
     if (!context_current) {
         // Creation has committed, but it cannot revoke a newer navigation or edit.
@@ -4728,9 +4641,9 @@ void Application::begin_rename() {
     if (found == entries_.end()) return;
     rename_target_id_ = stable_id;
     pending_delete_id_.reset();
-    (*rename_box_).set_text((*found).second.name);
-    (*breadcrumb_).set_visible(false);
-    (*rename_box_).set_visible(true);
+    (*rename_box_).text = (*found).second.name;
+    (*breadcrumb_).visible = false;
+    (*rename_box_).visible = true;
     compact_search_active_ = false;
     update_adaptive_layout((*form_.file_manager_app_shell).committed_arranged_bounds());
     const std::size_t basename_extent = rename_basename_extent((*found).second);
@@ -4750,7 +4663,7 @@ void Application::commit_rename(std::string basename) {
     }
     const DirectoryEntry entry = (*found).second;
     rename_target_id_.reset();
-    (*rename_box_).set_visible(false);
+    (*rename_box_).visible = false;
     set_path_editing(false);
     update_mutation_controls();
     focus_active_object_surface();
@@ -4789,7 +4702,7 @@ void Application::commit_property_name(std::string basename) {
 
 void Application::cancel_rename() {
     rename_target_id_.reset();
-    (*rename_box_).set_visible(false);
+    (*rename_box_).visible = false;
     set_path_editing(false);
     update_mutation_controls();
     focus_active_object_surface();
@@ -5081,13 +4994,12 @@ void Application::update_browsing_status(const detail::SelectionSummary& summary
             : local_action_scope_active() ? " · New Folder and Rename available"
                                           : " · read-only observation");
     set_status(std::move(text), status_summary);
-    (*form_.file_manager_app_shell_status_summary).set_accessible_description(
-        "Current folder: " + path_utf8(location_));
+    (*form_.file_manager_app_shell_status_summary).accessible_description = "Current folder: " + path_utf8(location_);
 }
 
 void Application::set_status(std::string text, std::string summary) {
-    (*form_.file_manager_app_shell_status_ready).set_text(std::move(text));
-    (*form_.file_manager_app_shell_status_summary).set_text(std::move(summary));
+    (*form_.file_manager_app_shell_status_ready).text = std::move(text);
+    (*form_.file_manager_app_shell_status_summary).text = std::move(summary);
 }
 
 } // namespace file_manager
